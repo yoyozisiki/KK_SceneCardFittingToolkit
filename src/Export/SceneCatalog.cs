@@ -211,6 +211,58 @@ namespace KKPEHeightLock
             return list;
         }
 
+        // ---------------------------------------------------------------- 上次勾选
+        // 几百张卡的批次经常要分几次导（GC 堆撑不住就得重启），每次重新勾太折腾。
+        // 开跑时把勾选存一份，重启后点一下「上次勾选」就能原样恢复。
+
+        private static string QueuePath
+        {
+            get { return Path.Combine(BepInEx.Paths.ConfigPath, "ExportQueue.txt"); }
+        }
+
+        /// <summary>把这一批的卡按顺序存下来（导出开始时调用）。</summary>
+        public static void SaveQueue(List<string> paths)
+        {
+            if (paths == null || paths.Count == 0) return;
+            try
+            {
+                var sb = new System.Text.StringBuilder();
+                for (int i = 0; i < paths.Count; i++) sb.AppendLine(paths[i]);
+                File.WriteAllText(QueuePath, sb.ToString(), new System.Text.UTF8Encoding(false));
+            }
+            catch (Exception e) { UnityEngine.Debug.LogWarning("[导出] 保存勾选清单失败：" + e.Message); }
+        }
+
+        /// <summary>把上次保存的勾选恢复出来，返回命中张数。</summary>
+        public static int RestoreQueue()
+        {
+            try
+            {
+                if (!File.Exists(QueuePath)) return 0;
+                var want = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string line in File.ReadAllLines(QueuePath))
+                {
+                    string p = (line ?? "").Trim();
+                    if (p.Length > 0) want.Add(p);
+                }
+                if (want.Count == 0) return 0;
+                _checkedCount = 0;
+                int hit = 0;
+                for (int i = 0; i < _items.Count; i++)
+                {
+                    bool on = want.Contains(_items[i].path);
+                    _items[i].check = on;
+                    if (on) { _checkedCount++; hit++; }
+                }
+                return hit;
+            }
+            catch (Exception e)
+            {
+                UnityEngine.Debug.LogWarning("[导出] 恢复勾选清单失败：" + e.Message);
+                return 0;
+            }
+        }
+
 
         // ---------------------------------------------------------------- 目录视图
         // 大图标模式要按「当前目录」取直属子目录 / 直属卡片。

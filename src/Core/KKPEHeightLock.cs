@@ -93,6 +93,9 @@ namespace KKPEHeightLock
         internal static ConfigEntry<int> ExportResizeHeight;
         internal static ConfigEntry<bool> ExportMerge;
         internal static ConfigEntry<bool> ExportKeepSegments;
+        // 续导 / 防 OOM：上一次批次已导出的卡跳过；托管堆超上限就在卡间收尾
+        internal static ConfigEntry<bool> ExportResume;
+        internal static ConfigEntry<int> ExportHeapLimitMB;
         internal static ConfigEntry<bool> ExportUncapFps;
         internal static ConfigEntry<int> ExportStartupDelay;
         internal static ConfigEntry<float> ExportReplaceSettle;
@@ -289,6 +292,12 @@ namespace KKPEHeightLock
                 "全部录完后把各段合并成一个 mp4。");
             ExportKeepSegments = Config.Bind("AutoExport", "KeepSegments", true,
                 "保留每张场景卡单独的片段。");
+            ExportResume = Config.Bind("AutoExport", "Resume", true,
+                "续导：开跑前找上一次没跑完的 segments_* 目录，已经导出的卡直接跳过，"
+                + "合并时把它们按顺序带上。崩溃/手动停止后重启游戏再点导出，就从断点继续。");
+            ExportHeapLimitMB = Config.Bind("AutoExport", "HeapLimitMB", 10000,
+                "托管堆上限（MB）。Boehm GC 的堆只会涨不会退，涨到系统给不出内存时游戏直接闪退；"
+                + "每张卡之间检查一次，超了就在卡与卡之间干净收尾（不合并），重启游戏后继续。0 = 关闭。");
             ExportStartupDelay = Config.Bind("AutoExport", "StartupDelay", 60,
                 "等 Studio 启动完成的**上限**（秒）。正常情况下插件一收到 KKAPI 的 "
                 + "SceneLoad 事件就开跑，用不到这个值；只有拿不到事件时才等满再带警告继续。");

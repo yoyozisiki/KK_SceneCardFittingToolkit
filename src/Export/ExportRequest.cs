@@ -72,7 +72,10 @@ namespace KKPEHeightLock
         /// <summary>组参数并开跑。返回 false = 没启动（没勾卡 / VideoExport 没就绪）。</summary>
         public static bool Start(List<string> scenes)
         {
-            return AutoExport.Start(KKPEHeightLockPlugin.Instance, Build(scenes));
+            bool ok = AutoExport.Start(KKPEHeightLockPlugin.Instance, Build(scenes));
+            // 这一批的清单留着：分几次导的时候点「上次勾选」就能原样恢复
+            if (ok) SceneCatalog.SaveQueue(scenes);
+            return ok;
         }
 
         /// <summary>

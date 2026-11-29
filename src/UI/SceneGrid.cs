@@ -61,6 +61,14 @@ namespace KKPEHeightLock
                 SceneCatalog.SetAll(false);
             if (GUILayout.Button(L10n.T("反选"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
                 SceneCatalog.InvertAll();
+            if (GUILayout.Button(L10n.T("上次勾选"), _btn, GUILayout.Width(84), GUILayout.Height(24)))
+            {
+                if (SceneCatalog.Count == 0) SceneCatalog.Scan();
+                SceneCatalog.RestoreQueue();
+                _selectedPath = "";
+                RefreshSceneView();
+                SaveViewState();
+            }
             GUILayout.FlexibleSpace();
             GUILayout.Label(L10n.T("已选 ") + SceneCatalog.CheckedCount + " / " + SceneCatalog.Count,
                 _labelBold);

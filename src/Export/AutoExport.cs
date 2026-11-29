@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -392,6 +393,9 @@ namespace KKPEHeightLock
             try { Directory.CreateDirectory(segRoot); }
             catch (Exception e) { Log("建输出目录失败：" + e.Message); }
 
+            // 续导：上一次没跑完的批次里已导出的卡，这次直接跳过
+            PrepareResume(root, segRoot);
+
             Log($"==== 开始批量导出：{o.Scenes.Count} 张场景卡 ====");
             Log($"输出目录：{root}");
             LogMemory("批量开始");
@@ -413,7 +417,9 @@ namespace KKPEHeightLock
             while (skinPrepRun.MoveNext()) yield return skinPrepRun.Current;
 
             // 用 while 而不是 for：被暂停打断的那张卡要原地重录，下标不能自增
-            for (int i = 0; i < o.Scenes.Count; )
+            int skipped = 0;
+            int i = 0;
+            for (; i < o.Scenes.Count; )
             {
                 if (CancelRequested) break;
 
@@ -424,6 +430,20 @@ namespace KKPEHeightLock
                     yield return null;
                 }
                 if (CancelRequested) break;
+
+                // 卡与卡之间看一次内存：Boehm 堆只涨不退，撑不住时它直接 abort，来不及收尾
+                if (HeapOverLimit()) break;
+
+                // 续导：这张卡上次已经导过，直接接上，不重新加载
+                string done = ResumedSegmentFor(o.Scenes[i], i + 1);
+                if (done != null)
+                {
+                    Segments.Add(done);
+                    Progress = (float)(i + 1) / o.Scenes.Count;
+                    skipped++;
+                    i++;
+                    continue;
+                }
 
                 CurrentIndex = i + 1;
                 string scene = o.Scenes[i];
@@ -472,6 +492,7 @@ namespace KKPEHeightLock
                 if (!string.IsNullOrEmpty(outPath))
                 {
                     Segments.Add(outPath);
+                    AppendManifest(scene, outPath);
                     Log("片段完成：" + Path.GetFileName(outPath) + "（" + HumanSize(FileSize(outPath)) + "）");
                 }
                 else
@@ -489,6 +510,11 @@ namespace KKPEHeightLock
                 while (cleanup.MoveNext()) yield return cleanup.Current;
             }
 
+            if (skipped > 0) Log($"续导：跳过 {skipped} 张上次已导出的卡");
+
+            // 这一批全部处理完了 → 打个完成标记，下次续导不会拿它当"没导完的批次"
+            if (i >= o.Scenes.Count) MarkBatchComplete(segRoot);
+
             // 收尾：合并
             if (Segments.Count == 0)
             {
@@ -497,12 +523,23 @@ namespace KKPEHeightLock
                 yield break;
             }
 
-            if (o.Merge && Segments.Count > 1)
+            // 上次已导完、这次没勾进来的卡：按原序号补在最前面，成片顺序不乱
+            List<string> mergeList = Segments;
+            List<string> leftovers = ResumedLeftovers();
+            if (leftovers.Count > 0)
             {
-                SetPhase("合并 " + Segments.Count + " 段视频…");
-                string merged = Path.Combine(root, "merged_" + stamp + "_" + Segments.Count + "scenes.mp4");
+                mergeList = new List<string>(leftovers.Count + Segments.Count);
+                mergeList.AddRange(leftovers);
+                mergeList.AddRange(Segments);
+                Log($"续导：把上次已导完的 {leftovers.Count} 段补在成片前面（共 {mergeList.Count} 段）");
+            }
+
+            if (o.Merge && mergeList.Count > 1 && !_heapStopped)
+            {
+                SetPhase("合并 " + mergeList.Count + " 段视频…");
+                string merged = Path.Combine(root, "merged_" + stamp + "_" + mergeList.Count + "scenes.mp4");
                 bool ok = false;
-                IEnumerator m = ConcatVideos(Segments, merged, delegate(bool r) { ok = r; });
+                IEnumerator m = ConcatVideos(mergeList, merged, delegate(bool r) { ok = r; });
                 while (m.MoveNext()) yield return m.Current;
                 if (ok)
                 {
@@ -514,13 +551,14 @@ namespace KKPEHeightLock
                     Failures.Add("合并：" + "ffmpeg 返回失败");
                 }
             }
-            else if (Segments.Count == 1)
+            else if (mergeList.Count == 1)
             {
-                MergedOutput = Segments[0];
+                MergedOutput = mergeList[0];
             }
 
             // 保留分段 = 每段的 mp4 留着方便单独用；不保留就连 VideoExport 的临时目录一起清掉
-            if (Segments.Count > 1 && o.Merge && !o.KeepSegments)
+            // 内存叫停时不删：这些片段还要给下一次续导用
+            if (mergeList.Count > 1 && o.Merge && !o.KeepSegments && !_heapStopped)
             {
                 int removed = 0;
                 try
@@ -544,12 +582,17 @@ namespace KKPEHeightLock
 
             Log($"==== 全部结束，用时 {(Time.realtimeSinceStartup - t0):0.0}s，"
                 + $"成功 {Segments.Count} / {o.Scenes.Count} ====");
+            if (_heapStopped)
+                Log("==== 内存到顶提前收尾：分段都留着（未合并）。重启游戏后再点导出，"
+                    + "会自动跳过已完成的卡接着导，全部导完才合并 ====");
             if (Failures.Count > 0)
             {
                 Log("失败清单：");
-                for (int i = 0; i < Failures.Count; i++) Log("  · " + Failures[i]);
+                for (int fi = 0; fi < Failures.Count; fi++) Log("  · " + Failures[fi]);
             }
-            SetPhase(MergedOutput != null ? "完成：" + Path.GetFileName(MergedOutput) : "完成");
+            SetPhase(_heapStopped
+                ? "已自动停止（内存到顶）：重启游戏后再点导出继续"
+                : (MergedOutput != null ? "完成：" + Path.GetFileName(MergedOutput) : "完成"));
             Finish();
         }
 
