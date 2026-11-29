@@ -34,6 +34,20 @@ namespace KKPEHeightLock
             return name.Contains("O_Sphere");
         }
 
+        /// <summary>
+        /// 「スフィア(影)」这类只投射阴影的球是作者故意摆的（常和 labia/胸 之类一起用来压暗），
+        /// 它和「无用辅助球」用的是同一套预制体，只能按显示名区分：带「影 / shadow」的一律不动。
+        /// </summary>
+        private static bool IsShadowOnlySphere(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            if (name.IndexOf("影", StringComparison.Ordinal) >= 0) return true;
+            string low = name.ToLowerInvariant();
+            return low.IndexOf("shadow", StringComparison.Ordinal) >= 0
+                || name.IndexOf("シャドウ", StringComparison.Ordinal) >= 0
+                || name.IndexOf("그림자", StringComparison.Ordinal) >= 0;
+        }
+
         private static bool IsSphereItemInfo(Studio.OCIItem item)
         {
             try
@@ -89,7 +103,7 @@ namespace KKPEHeightLock
             try
             {
                 var items = CollectItems();
-                int removed = 0, scanned = 0, hit = 0, already = 0;
+                int removed = 0, scanned = 0, hit = 0, already = 0, shadow = 0;
                 foreach (var item in items)
                 {
                     scanned++;
@@ -102,6 +116,13 @@ namespace KKPEHeightLock
 
                         bool byId = IsSphereItemInfo(item);
                         if (!byId && !IsSphereRenderer(r0.name)) continue;
+
+                        // 显示名带「影」的球是假阴影，作者故意摆的（常和局部压暗一起用），不能藏
+                        string nm = null;
+                        try { if (item.treeNodeObject != null) nm = item.treeNodeObject.textName; }
+                        catch (Exception) { }
+                        if (IsShadowOnlySphere(nm)) { shadow++; continue; }
+
                         hit++;
 
                         if (!item.visible) { already++; continue; }
@@ -115,7 +136,8 @@ namespace KKPEHeightLock
                 }
                 KKPEHeightLockPlugin.Log.LogMessage(
                     $"SceneTools: 去无用球体 扫了 {scanned} 个道具，认出球体 {hit} 个"
-                    + $"（已隐藏 {already}），这次藏了 {removed} 个");
+                    + $"（已隐藏 {already}），这次藏了 {removed} 个"
+                    + (shadow > 0 ? $"，跳过「影」球 {shadow} 个" : ""));
             }
             catch (Exception e)
             {
@@ -804,58 +826,153 @@ namespace KKPEHeightLock
             catch (Exception) { return def; }
         }
 
-        /// <summary>去码:移除马赛克/圣光材质。参照 KK_StudioDecensor。</summary>
+        /// <summary>
+        /// 去码/去遮挡：材质级（马赛克 shader、圣光材质）改不动的那种整块遮挡物，
+        /// 按名字隐藏掉。名字取三处：场景树节点名（含父级目录，例如场景作者把遮挡物
+        /// 收进了叫 "censorship" 的文件夹）、材质名、shader 名。
+        /// 只隐藏不删除，树里还能点回来。
+        /// </summary>
         public static void DecensorScene()
         {
+            int matFixed = 0, hidden = 0, already = 0;
+            string hiddenLog = "";
             try
             {
-                var items = CollectItems();
+                var studio = Singleton<Studio.Studio>.Instance;
+                if (studio == null || studio.dicObjectCtrl == null) return;
+
                 Shader alphaShader = null;
-                int fixedCount = 0;
-
-                foreach (var oci in items)
+                foreach (var kv in studio.dicObjectCtrl)
                 {
-                    try
-                    {
-                        var renderers = oci.objectItem.GetComponentsInChildren<Renderer>(true);
-                        if (renderers == null) continue;
-                        foreach (var r in renderers)
-                        {
-                            if (r == null) continue;
-                            var mats = r.materials;
-                            if (mats == null) continue;
-                            foreach (var mat in mats)
-                            {
-                                if (mat == null) continue;
-                                // 材质名去掉 (Instance) 后缀再 Trim
-                                string name = mat.name.Replace("(Instance)", "").Trim();
+                    var oci = kv.Value;
+                    if (oci == null) continue;
 
-                                // 1) 像素马赛克:shader 是 Custom/Pixelate → PixelSize 设为 1
-                                if (mat.shader != null && mat.shader.name == "Custom/Pixelate")
+                    // ---- 1) 材质级：像素马赛克 / 圣光模糊
+                    bool censorMat = false;
+                    var item = oci as Studio.OCIItem;
+                    if (item != null && item.objectItem != null)
+                    {
+                        try
+                        {
+                            var renderers = item.objectItem.GetComponentsInChildren<Renderer>(true);
+                            if (renderers != null)
+                            {
+                                foreach (var r in renderers)
                                 {
-                                    mat.SetFloat("PixelSize", 1f);
-                                    fixedCount++;
-                                }
-                                // 2) 圣光/模糊:材质名以 CensorEffectMat 或 blur_ 开头 → 换透明 shader 并 alpha=0
-                                else if (name.StartsWith("CensorEffectMat") || name.StartsWith("blur_"))
-                                {
-                                    if (alphaShader == null)
-                                        alphaShader = Shader.Find("Shader Forge/main_item_studio_alpha");
-                                    if (alphaShader != null) mat.shader = alphaShader;
-                                    mat.SetFloat("alpha", 0f);
-                                    fixedCount++;
+                                    if (r == null) continue;
+                                    var mats = r.materials;
+                                    if (mats == null) continue;
+                                    foreach (var mat in mats)
+                                    {
+                                        if (mat == null) continue;
+                                        // 材质名去掉 (Instance) 后缀再 Trim
+                                        string name = mat.name.Replace("(Instance)", "").Trim();
+                                        string shader = mat.shader != null ? (mat.shader.name ?? "") : "";
+
+                                        if (IsCensorName(name) || IsCensorName(shader)) censorMat = true;
+
+                                        // 像素马赛克：shader 是 Custom/Pixelate → PixelSize 设为 1
+                                        if (mat.shader != null && shader == "Custom/Pixelate")
+                                        {
+                                            mat.SetFloat("PixelSize", 1f);
+                                            matFixed++;
+                                        }
+                                        // 圣光/模糊：材质名以 CensorEffectMat 或 blur_ 开头 → 换透明 shader 并 alpha=0
+                                        else if (name.StartsWith("CensorEffectMat", StringComparison.Ordinal)
+                                              || name.StartsWith("blur_", StringComparison.Ordinal))
+                                        {
+                                            if (alphaShader == null)
+                                                alphaShader = Shader.Find("Shader Forge/main_item_studio_alpha");
+                                            if (alphaShader != null) mat.shader = alphaShader;
+                                            mat.SetFloat("alpha", 0f);
+                                            matFixed++;
+                                        }
+                                    }
                                 }
                             }
                         }
+                        catch (Exception) { }
                     }
+
+                    // ---- 2) 名字级：树节点（含父级目录）命中关键词 → 整块藏掉
+                    string treePath = TreePathNames(oci);
+                    if (!censorMat && !IsCensorName(treePath)) continue;
+
+                    bool visible = true;
+                    try { visible = oci.treeNodeObject == null || oci.treeNodeObject.visible; }
                     catch (Exception) { }
+                    if (!visible) { already++; continue; }
+
+                    if (!HideObject(oci)) continue;
+                    hidden++;
+                    if (hiddenLog.Length < 400)
+                        hiddenLog += (hiddenLog.Length > 0 ? " | " : "") + (treePath.Length > 0 ? treePath : "?");
                 }
-                KKPEHeightLockPlugin.Log.LogMessage($"SceneTools: 去码 改了 {fixedCount} 个材质");
             }
             catch (Exception e)
             {
                 KKPEHeightLockPlugin.Log.LogWarning("SceneTools.DecensorScene error: " + e);
             }
+
+            KKPEHeightLockPlugin.Log.LogMessage(
+                $"SceneTools: 去码 改了 {matFixed} 个材质，隐藏遮挡物 {hidden} 个（原本已隐藏 {already}）"
+                + (hiddenLog.Length > 0 ? "：" + hiddenLog : ""));
+        }
+
+        /// <summary>遮挡物关键词：树节点名、材质名、shader 名只要含其中一个就算马赛克。</summary>
+        private static readonly string[] CensorKeys =
+        {
+            "censorship", "censor", "mosaic", "pixelate",
+            "モザイク", "馬賽克", "马赛克", "圣光", "聖光"
+        };
+
+        private static bool IsCensorName(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return false;
+            string low = s.ToLowerInvariant();
+            for (int i = 0; i < CensorKeys.Length; i++)
+                if (low.IndexOf(CensorKeys[i], StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+
+        /// <summary>取对象在场景树里的名字链（自己 + 最多 4 层父级），用来认场景作者建的遮挡文件夹。</summary>
+        private static string TreePathNames(Studio.ObjectCtrlInfo oci)
+        {
+            string s = "";
+            try
+            {
+                var n = oci.treeNodeObject;
+                int depth = 0;
+                while (n != null && depth < 4)
+                {
+                    string t = null;
+                    try { t = n.textName; } catch (Exception) { }
+                    if (!string.IsNullOrEmpty(t)) s = (s.Length == 0) ? t : (t + "/" + s);
+                    try { n = n.parent; } catch (Exception) { break; }
+                    depth++;
+                }
+            }
+            catch (Exception) { }
+            return s;
+        }
+
+        /// <summary>走树节点的 SetVisible(false)，这样眼睛图标和 OCI.visible 才会同步。</summary>
+        private static bool HideObject(Studio.ObjectCtrlInfo oci)
+        {
+            try
+            {
+                if (oci == null) return false;
+                var node = oci.treeNodeObject;
+                if (node != null)
+                {
+                    node.SetVisible(false);
+                    return true;
+                }
+                var item = oci as Studio.OCIItem;
+                if (item != null) { item.visible = false; return true; }
+            }
+            catch (Exception) { }
+            return false;
         }
 
     }

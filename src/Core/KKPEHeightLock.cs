@@ -50,6 +50,12 @@ namespace KKPEHeightLock
         internal static ConfigEntry<string> RandomMaleDir;
         internal static ConfigEntry<bool> RetainHeightOnRandom;
 
+        // 场景卡切换 / 覆盖保存快捷键
+        internal static ConfigEntry<KeyboardShortcut> PrevSceneKey;
+        internal static ConfigEntry<KeyboardShortcut> NextSceneKey;
+        internal static ConfigEntry<KeyboardShortcut> OverwriteSceneKey;
+        internal static ConfigEntry<int> OverwriteKeyVersion;
+
         // 替换角色时保留原场景状态
         internal static ConfigEntry<bool> PreservePoseOnReplace;
         internal static ConfigEntry<bool> PreserveClothesOnReplace;
@@ -92,6 +98,8 @@ namespace KKPEHeightLock
         internal static ConfigEntry<float> ExportReplaceSettle;
         /// <summary>male 半透明：0 = 不处理，0~1 = 透明度（越小越透）。</summary>
         internal static ConfigEntry<float> ExportMaleAlpha;
+        /// <summary>male 半透明总开关：关掉就完全不碰 male 的材质。</summary>
+        internal static ConfigEntry<bool> ExportMaleAlphaEnabled;
         /// <summary>角色光照亮度上限（0 = 不处理；仅应用全局皮肤时生效）。</summary>
         internal static ConfigEntry<float> ExportClampCharLight;
         /// <summary>KKUSSitem 材质的 ShadowPower 下限（0 = 不处理）。</summary>
@@ -141,6 +149,47 @@ namespace KKPEHeightLock
                 "随机替换男角色卡的目录。留空 = 用 UserData/chara/male。");
             RetainHeightOnRandom = Config.Bind("ScenePlayer", "RetainHeightOnRandom", true,
                 "随机替换角色时保留原身高(防穿模)。");
+            PrevSceneKey = Config.Bind("ScenePlayer", "PrevSceneKey", new KeyboardShortcut(KeyCode.O),
+                "上一张场景卡（预览时左右切卡用）。");
+            NextSceneKey = Config.Bind("ScenePlayer", "NextSceneKey", new KeyboardShortcut(KeyCode.P),
+                "下一张场景卡（预览时左右切卡用）。");
+            OverwriteSceneKey = Config.Bind("ScenePlayer", "OverwriteSceneKey",
+                new KeyboardShortcut(KeyCode.Y, KeyCode.LeftControl),
+                "覆盖保存当前场景卡：写回加载时那张 .png（场景数据、镜头、缩略图一起更新），"
+                + "覆盖前自动备份成 *.png.bak。只在认得出当前卡路径时生效。\n"
+                + "默认 Ctrl+Y —— 别用 Ctrl+S，游戏自己也把它绑成了「保存场景」，会一起弹窗。");
+            // 快捷键版本：4 = Ctrl+Y。
+            // 默认值必须写 0（= 未迁移）：写 3 的话 BepInEx 会把默认值先落盘，
+            // if (Value < 3) 永远不成立，老 cfg 的旧键就永远换不掉。
+            OverwriteKeyVersion = Config.Bind("ScenePlayer", "OverwriteKeyVersion", 0,
+                "（自动保存）覆盖保存快捷键的版本号，4 = Ctrl+Y。不用手改。");
+            if (OverwriteKeyVersion.Value < 4)
+            {
+                var k = OverwriteSceneKey.Value;
+                int mods = 0;
+                bool onlyCtrl = true, ctrlShift = true;
+                foreach (var m in k.Modifiers)
+                {
+                    mods++;
+                    bool isCtrl = m == KeyCode.LeftControl || m == KeyCode.RightControl;
+                    bool isShift = m == KeyCode.LeftShift || m == KeyCode.RightShift;
+                    if (!isCtrl) onlyCtrl = false;
+                    if (!isCtrl && !isShift) ctrlShift = false;
+                }
+                // 只在还是旧默认（Ctrl+S / Ctrl+Shift+S）时才替换，用户自己设过的键不动
+                bool oldDefault = k.MainKey == KeyCode.S
+                                  && ((mods == 1 && onlyCtrl) || (mods == 2 && ctrlShift));
+                if (oldDefault)
+                {
+                    OverwriteSceneKey.Value = new KeyboardShortcut(KeyCode.Y, KeyCode.LeftControl);
+                    Logger.LogInfo("[快捷键] 覆盖保存已改为 Ctrl+Y（旧的 Ctrl+S / Ctrl+Shift+S 已替换）");
+                }
+                else
+                {
+                    Logger.LogInfo("[快捷键] 覆盖保存 = " + k + "（保留自定义键）");
+                }
+                OverwriteKeyVersion.Value = 4;
+            }
 
             PreservePoseOnReplace = Config.Bind("SceneReplace", "PreservePoseOnReplace", true,
                 "替换角色后恢复原场景的姿势/骨骼变换(只换外观,姿势不变)。");
@@ -201,6 +250,8 @@ namespace KKPEHeightLock
                 new ConfigDescription("male（男性角色）的透明度：0 = 不处理，0.35 = 半透明，1 = 不透明。\n"
                     + "会同时作用于 male 的身体、服装和饰品（换成透明 shader + alpha 混合）。",
                     new AcceptableValueRange<float>(0f, 1f)));
+            ExportMaleAlphaEnabled = Config.Bind("AutoExport", "MaleAlphaEnabled", true,
+                "male 半透明总开关。关掉 = 完全不碰 male 的材质（透明度数值保留，下次打开还用它）。");
             ExportMinSeconds = Config.Bind("AutoExport", "MinSeconds", 5f,
                 "时长下限（秒）。卡里的 Timeline 比这个长就按 Timeline 录；"
                 + "没 Timeline 或 Timeline 比这个短，就录这么久（短卡循环补齐）。");
@@ -258,6 +309,9 @@ namespace KKPEHeightLock
             var harmony = new Harmony(GUID);
             TryPatch(harmony, typeof(HeightLockPatches), "身高锁");
             TryPatch(harmony, typeof(BodyPreservePatches), "换人保留体型");
+            TryPatch(harmony, typeof(ScenePathPatches), "场景卡路径记录");
+            // 单独装：它按方法名找游戏的 SaveScene，找不到只告警（不影响别的功能）
+            GameSaveSuppress.Install(harmony);
 
             Logger.LogInfo($"{PluginName} v{Version} loaded, bone: {BoneName.Value}, mode: {LockMode.Value}, enabled: {Enabled.Value}");
         }
@@ -322,6 +376,15 @@ namespace KKPEHeightLock
             {
                 Logger.LogMessage($"{PluginName}: manual character replace triggered");
                 SceneReplacer.ReplaceAllCharacters();
+            }
+
+            // 场景卡：O 上一张 / P 下一张 / Ctrl+S 覆盖保存。
+            // 导出中一律不响应，否则会把流水线的场景换掉。
+            if (!AutoExport.Running)
+            {
+                if (PrevSceneKey.Value.IsDown()) ScenePlayerModule.LoadPrevScene();
+                if (NextSceneKey.Value.IsDown()) ScenePlayerModule.LoadNextScene();
+                if (OverwriteSceneKey.Value.IsDown()) SceneSaver.OverwriteCurrent(this);
             }
 
             // 批量导出窗口没有快捷键了，只从工具栏按钮 / 本工具箱按钮打开

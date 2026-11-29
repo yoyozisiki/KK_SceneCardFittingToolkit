@@ -1,0 +1,181 @@
+using System;
+using System.Collections;
+using System.IO;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace KKPEHeightLock
+{
+    /// <summary>
+    /// 覆盖保存当前场景卡。
+    ///
+    /// 游戏自己的存档流程就三步（Studio 的 Save 窗口背后也是这套）：
+    ///   1. 每个对象 OnSavePreprocessing()，把运行时状态写回 OCI
+    ///      （骨骼/关键帧、Timeline、KKPE 改动都在这里落盘）；
+    ///   2. sceneInfo.cameraSaveData = cameraCtrl.Export()，相机状态和缩略图取景；
+    ///   3. sceneInfo.Save(全路径 .png) —— 传已存在的路径就是覆盖，不弹窗口。
+    ///
+    /// 注意：场景数据是塞在 PNG 的 tEXt 数据块里的，必须走 Save()，
+    /// 不能自己拼 PNG 字节写盘。
+    /// </summary>
+    public static class SceneSaver
+    {
+        /// <summary>最近一次加载（或被游戏加载）的场景卡全路径。</summary>
+        public static string CurrentPath { get; private set; }
+
+        /// <summary>在这个时间点之前，拦掉游戏自带的存档（它把 Ctrl+S 也绑成了存场景）。</summary>
+        internal static float SuppressGameSaveUntil;
+
+        internal static void NoteLoaded(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return;
+            try
+            {
+                if (!File.Exists(path)) return;
+                CurrentPath = path;
+            }
+            catch (Exception) { }
+        }
+
+        /// <summary>覆盖保存当前场景卡。路径未知时只告警，不乱写。</summary>
+        public static void OverwriteCurrent(MonoBehaviour host, bool backup = true)
+        {
+            try
+            {
+                string path = CurrentPath;
+                if (string.IsNullOrEmpty(path) || !File.Exists(path))
+                {
+                    KKPEHeightLockPlugin.Log.LogWarning(
+                        "覆盖保存：还不知道当前场景卡路径（用工具箱加载过一次，或上一张/下一张之后就有了），已跳过");
+                    return;
+                }
+                if (host == null) return;
+                // 按键当帧就把游戏的存档压住：游戏的 Update 可能比我们早跑，
+                // 只在自己存完之后再设标记已经晚了
+                SuppressGameSaveUntil = Time.realtimeSinceStartup + 0.6f;
+                host.StartCoroutine(OverwriteCo(path, backup));
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("覆盖保存启动失败：" + e.Message);
+            }
+        }
+
+        private static IEnumerator OverwriteCo(string path, bool backup)
+        {
+            // 缩略图取的是当前渲染画面：必须等这一帧画完再存，否则成品卡面是黑的/上一帧
+            yield return new WaitForEndOfFrame();
+
+            var studio = Singleton<Studio.Studio>.Instance;
+            if (studio == null || studio.sceneInfo == null)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("覆盖保存：拿不到 Studio / sceneInfo，已跳过");
+                yield break;
+            }
+
+            string bak = path + ".bak";
+            if (backup)
+            {
+                try { File.Copy(path, bak, true); }
+                catch (Exception e)
+                {
+                    KKPEHeightLockPlugin.Log.LogWarning("覆盖保存：备份失败（" + e.Message + "），已中止；先关掉占用该文件的程序再试");
+                    yield break;
+                }
+            }
+
+            int objs = 0;
+            try
+            {
+                if (studio.dicObjectCtrl != null)
+                {
+                    foreach (var kv in studio.dicObjectCtrl)
+                    {
+                        if (kv.Value == null) continue;
+                        kv.Value.OnSavePreprocessing();
+                        objs++;
+                    }
+                }
+                studio.sceneInfo.cameraSaveData = studio.cameraCtrl.Export();
+                studio.sceneInfo.Save(path);
+                KKPEHeightLockPlugin.Log.LogMessage(
+                    "覆盖保存完成：" + path + $"（{objs} 个对象"
+                    + (backup ? "，原文件已备份为 *.png.bak" : "") + "）");
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("覆盖保存失败：" + e);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 记录当前场景卡路径：游戏没暴露「当前文件」字段，
+    /// 只能在加载入口打点（工具箱自己加载走的也是这两个方法）。
+    /// </summary>
+    public static class ScenePathPatches
+    {
+        [HarmonyPatch(typeof(Studio.Studio), "LoadScene", new Type[] { typeof(string) })]
+        [HarmonyPrefix]
+        private static void LoadScenePrefix(string __0)
+        {
+            SceneSaver.NoteLoaded(__0);
+        }
+
+        [HarmonyPatch(typeof(Studio.Studio), "LoadSceneCoroutine", new Type[] { typeof(string) })]
+        [HarmonyPrefix]
+        private static void LoadSceneCoroutinePrefix(string __0)
+        {
+            SceneSaver.NoteLoaded(__0);
+        }
+    }
+
+    /// <summary>
+    /// 游戏把 Ctrl+S 也绑成了「保存场景」（弹另存为窗口）。我们自己覆盖保存的那一下
+    /// 要把游戏自带的存档拦掉，否则一次按键存两遍、还多出个窗口。
+    /// </summary>
+    public static class GameSaveSuppress
+    {
+        /// <summary>找到游戏的 SaveScene 挂 Prefix。找不到只告警，不影响别的功能。</summary>
+        internal static void Install(Harmony harmony)
+        {
+            try
+            {
+                MethodInfo target = null;
+                var methods = AccessTools.GetDeclaredMethods(typeof(Studio.Studio));
+                for (int i = 0; i < methods.Count; i++)
+                {
+                    if (methods[i].Name != "SaveScene") continue;
+                    target = methods[i];
+                    break;
+                }
+                if (target == null)
+                {
+                    KKPEHeightLockPlugin.Log.LogWarning(
+                        "[覆盖保存] 没找到 Studio.Studio.SaveScene，拦不住游戏自带的 Ctrl+S；"
+                        + "请把 F1 → ScenePlayer → OverwriteSceneKey 换成别的组合键");
+                    return;
+                }
+                var prefix = new HarmonyMethod(
+                    typeof(GameSaveSuppress).GetMethod("Prefix", BindingFlags.Static | BindingFlags.NonPublic));
+                harmony.Patch(target, prefix, null);
+                KKPEHeightLockPlugin.Log.LogInfo(
+                    "[覆盖保存] 已接管 " + target.DeclaringType + "." + target.Name
+                    + "：自己存完的那一下不再弹游戏自带的存档窗口");
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("[覆盖保存] 拦游戏自带存档失败：" + e.Message);
+            }
+        }
+
+        private static bool Prefix()
+        {
+            if (Time.realtimeSinceStartup >= SceneSaver.SuppressGameSaveUntil) return true;
+            KKPEHeightLockPlugin.Log.LogMessage(
+                "覆盖保存：拦掉游戏自带的存档（同一下按键不再存第二遍）");
+            return false;
+        }
+    }
+}

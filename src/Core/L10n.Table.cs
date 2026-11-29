@@ -99,6 +99,8 @@ namespace KKPEHeightLock
                 { "预览", "Preview" },
                 { "正在预览（不录制）", "Previewing (no recording)" },
                 { "male 透明度", "Male opacity" },
+                { "  male 半透明", "  Male transparency" },
+                { "不启用", "Off" },
                 { "光照上限", "Light cap" },
                 { "阴影下限", "Shadow floor" },
                 { "仅全局皮肤时生效，0 = 不处理", "Only with global skin; 0 = off" },

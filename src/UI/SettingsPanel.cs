@@ -248,16 +248,24 @@ namespace KKPEHeightLock
                 GUILayout.Width(180), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
-            // male 半透明：0 = 不处理；越小越透。作用到身体 + 服装 + 饰品。
+            // male 半透明：总开关关掉就完全不碰 male 材质；打开才用数值（0 = 不处理，越小越透）
             GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("male 透明度"), _label, GUILayout.Width(96), GUILayout.Height(24));
+            KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value = GUILayout.Toggle(
+                KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value, L10n.T("  male 半透明"), _toggle,
+                GUILayout.Width(140), GUILayout.Height(28));
+            bool maleOn = KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value;
+            bool maleOldEnabled = GUI.enabled;
+            GUI.enabled = maleOn;
             float maleA = KKPEHeightLockPlugin.ExportMaleAlpha.Value;
             float maleNew = GUILayout.HorizontalSlider(maleA, 0f, 1f,
-                GUILayout.Width(180), GUILayout.Height(20));
+                GUILayout.Width(160), GUILayout.Height(20));
             if (Math.Abs(maleNew - maleA) > 0.001f)
                 KKPEHeightLockPlugin.ExportMaleAlpha.Value = maleNew;
-            GUILayout.Label(maleA < 0.01f ? L10n.T("不处理") : maleA.ToString("0.00"),
+            GUILayout.Label(!maleOn
+                    ? L10n.T("不启用")
+                    : (maleA < 0.01f ? L10n.T("不处理") : maleA.ToString("0.00")),
                 _labelSm, GUILayout.Width(64), GUILayout.Height(24));
+            GUI.enabled = maleOldEnabled;
             GUILayout.EndHorizontal();
 
             // 角色光照上限：只在应用了全局皮肤卡时才生效，0 = 不处理

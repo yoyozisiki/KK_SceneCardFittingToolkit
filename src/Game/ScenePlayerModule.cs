@@ -60,10 +60,11 @@ namespace KKPEHeightLock
                 SortNatural(_sceneFiles);
                 _scenesLoaded = true;
 
-                // 定位当前加载的场景（按文件名），找不到就夹紧原索引
-                if (!string.IsNullOrEmpty(Studio.Studio.savePath))
+                // 定位当前加载的场景（按文件名）。游戏没暴露「当前卡路径」，
+                // Studio.savePath 是场景目录不是文件，拿它匹配永远匹配不上。
+                if (!string.IsNullOrEmpty(SceneSaver.CurrentPath))
                 {
-                    string cur = System.IO.Path.GetFileNameWithoutExtension(Studio.Studio.savePath);
+                    string cur = System.IO.Path.GetFileNameWithoutExtension(SceneSaver.CurrentPath);
                     if (!string.IsNullOrEmpty(cur))
                     {
                         for (int i = 0; i < _sceneFiles.Count; i++)
@@ -103,6 +104,8 @@ namespace KKPEHeightLock
             {
                 if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
                 KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
+                // 记下当前卡路径：覆盖保存（Ctrl+S）靠它，改完不用另存新文件
+                SceneSaver.NoteLoaded(path);
 
                 // 用 Studio 原生加载协程：JetPack 等插件的 VR 恢复 patch 挂在这条协程上，
                 // 直接用 studio.LoadScene 会跳过，导致加载后镜头锁死、VR 手消失

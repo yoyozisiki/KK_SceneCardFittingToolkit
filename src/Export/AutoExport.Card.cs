@@ -46,16 +46,19 @@ namespace KKPEHeightLock
                 yield break;
             }
 
-            // 加载协程返回 ≠ Studio 已经把卡吃下去了，等 KKAPI 的 SceneLoad 事件。
-            // 事件 15 秒不来通常意味着这张卡没读进来，只告警不拦，靠后面的画面自证。
+            // 加载协程返回 ≠ Studio 已经把卡吃下去了。KKAPI 的 SceneLoad 就是权威信号：
+            // 日志里 51 次加载全部命中（「对象表连续 30 帧不变」那套兜底一次都没触发过，已删）。
+            // 只留 30 秒超时当保险，真没等到就带警告往下走，绝不卡死。
             SetPhase("等待场景载入…");
-            float waitLoad = Time.realtimeSinceStartup + 15f;
+            float loadT0 = Time.realtimeSinceStartup;
+            float waitLoad = loadT0 + 30f;
             while (!_sceneLoadFired && Time.realtimeSinceStartup < waitLoad)
                 yield return null;
-            if (!_sceneLoadFired)
-                Log("[警告] 15 秒内没收到 KKAPI 的 SceneLoad 事件，这张卡可能没真正载入");
-            else
+
+            if (_sceneLoadFired)
                 Log("场景已载入，开始处理");
+            else
+                Log("[警告] 30 秒内没等到 KKAPI 的 SceneLoad 事件，继续处理（这张卡可能没真正载入）");
 
             // 事件之后贴图/模型还要一点时间上屏，固定给 2 秒，再等相机停稳
             yield return new WaitForSeconds(2f);
@@ -188,7 +191,12 @@ namespace KKPEHeightLock
 
             // ---- 3-d) male 半透明（身体 + 服装 + 饰品）
             // 放在去码之后：换 shader 会重置材质状态，先做完别的再动它。
-            if (o.MaleAlpha > 0f && o.MaleAlpha < 0.999f)
+            // 总开关关掉时完全不碰 male 的材质，透明度数值保留。
+            if (!o.MaleAlphaEnabled)
+            {
+                Log("[male] 半透明未启用，跳过（male 材质保持原样）");
+            }
+            else if (o.MaleAlpha > 0f && o.MaleAlpha < 0.999f)
             {
                 SetPhase("male 半透明…");
                 try { SceneTools.ApplyMaleTransparency(o.MaleAlpha); }
@@ -221,12 +229,16 @@ namespace KKPEHeightLock
                 float settleSec = 3f;
                 try { settleSec = Mathf.Max(0f, KKPEHeightLockPlugin.ExportReplaceSettle.Value); }
                 catch (Exception) { }
+                // 预览只看效果、不录制：不必等动骨稳定，省掉最后那几秒
+                if (o.PreviewOnly) settleSec = 0f;
                 if (settleSec > 0f)
                 {
                     SetPhase("等物理稳定 " + settleSec.ToString("0.#") + "s…");
                     yield return new WaitForSeconds(settleSec);
                 }
-                Log($"[时序] 全部准备完成（换人/换装/碰撞体/去码）→ 等物理稳定 {settleSec:0.#}s → 开录");
+                Log(o.PreviewOnly
+                    ? "[时序] 全部准备完成 → 预览不录制，不等物理稳定，直接交回画面"
+                    : $"[时序] 全部准备完成（换人/换装/碰撞体/去码）→ 等物理稳定 {settleSec:0.#}s → 开录");
             }
 
             // ---- 3-f) 物理等待结束后再写一遍皮肤

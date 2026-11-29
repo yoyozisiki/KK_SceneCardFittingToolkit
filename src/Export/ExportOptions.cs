@@ -71,6 +71,9 @@ namespace KKPEHeightLock
         /// <summary>male 透明度：0 = 不处理，0~1 = 越小越透。</summary>
         public float MaleAlpha;
 
+        /// <summary>male 半透明总开关：false = 完全不碰 male 材质（MaleAlpha 数值忽略）。</summary>
+        public bool MaleAlphaEnabled = true;
+
         /// <summary>角色光照亮度上限；0 = 不处理，且只有应用了全局皮肤卡时才生效。</summary>
         public float ClampCharLight = 0.9f;
 
