@@ -231,7 +231,7 @@ namespace KKPEHeightLock
             ExportShapeFromScene = Config.Bind("AutoExport", "ShapeFromScene", false,
                 "体型 44 个滑块取自场景原角色（关 = 用角色卡自己的）。");
             ExportBustFromScene = Config.Bind("AutoExport", "BustFromScene", false,
-                "乳量（大小+乳摇物理）取自场景原角色。\n"
+                "乳量取自场景原角色：滑块 10 项 + 乳晕大小 + bust 骨骼缩放（KKPE 手调的部分）+ 乳摇物理参数。\n"
                 + "⚠ 只有「体型也取自场景」时才生效：体型用角色卡时，场景的乳摇参数和卡的身体不匹配，会胸腔塌陷。");
             ExportBoneFromScene = Config.Bind("AutoExport", "BoneFromScene", false,
                 "骨架类型 typeBone 取自场景原角色（关 = 用角色卡自己的）。");

@@ -34,20 +34,6 @@ namespace KKPEHeightLock
             return name.Contains("O_Sphere");
         }
 
-        /// <summary>
-        /// 「スフィア(影)」这类只投射阴影的球是作者故意摆的（常和 labia/胸 之类一起用来压暗），
-        /// 它和「无用辅助球」用的是同一套预制体，只能按显示名区分：带「影 / shadow」的一律不动。
-        /// </summary>
-        private static bool IsShadowOnlySphere(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return false;
-            if (name.IndexOf("影", StringComparison.Ordinal) >= 0) return true;
-            string low = name.ToLowerInvariant();
-            return low.IndexOf("shadow", StringComparison.Ordinal) >= 0
-                || name.IndexOf("シャドウ", StringComparison.Ordinal) >= 0
-                || name.IndexOf("그림자", StringComparison.Ordinal) >= 0;
-        }
-
         private static bool IsSphereItemInfo(Studio.OCIItem item)
         {
             try
@@ -59,7 +45,8 @@ namespace KKPEHeightLock
         }
 
         /// <summary>场景里所有道具（dicInfo 和 dicObjectCtrl 各取一次，去重）。</summary>
-        private static System.Collections.Generic.List<Studio.OCIItem> CollectItems()
+        /// <summary>场景里所有 Studio 道具（dicInfo 和 dicObjectCtrl 两处都收，去重）。</summary>
+        public static System.Collections.Generic.List<Studio.OCIItem> AllItems()
         {
             var list = new System.Collections.Generic.List<Studio.OCIItem>();
             var seen = new System.Collections.Generic.HashSet<Studio.OCIItem>();
@@ -102,8 +89,8 @@ namespace KKPEHeightLock
         {
             try
             {
-                var items = CollectItems();
-                int removed = 0, scanned = 0, hit = 0, already = 0, shadow = 0;
+                var items = AllItems();
+                int removed = 0, scanned = 0, hit = 0, already = 0;
                 foreach (var item in items)
                 {
                     scanned++;
@@ -116,12 +103,6 @@ namespace KKPEHeightLock
 
                         bool byId = IsSphereItemInfo(item);
                         if (!byId && !IsSphereRenderer(r0.name)) continue;
-
-                        // 显示名带「影」的球是假阴影，作者故意摆的（常和局部压暗一起用），不能藏
-                        string nm = null;
-                        try { if (item.treeNodeObject != null) nm = item.treeNodeObject.textName; }
-                        catch (Exception) { }
-                        if (IsShadowOnlySphere(nm)) { shadow++; continue; }
 
                         hit++;
 
@@ -136,8 +117,7 @@ namespace KKPEHeightLock
                 }
                 KKPEHeightLockPlugin.Log.LogMessage(
                     $"SceneTools: 去无用球体 扫了 {scanned} 个道具，认出球体 {hit} 个"
-                    + $"（已隐藏 {already}），这次藏了 {removed} 个"
-                    + (shadow > 0 ? $"，跳过「影」球 {shadow} 个" : ""));
+                    + $"（已隐藏 {already}），这次藏了 {removed} 个");
             }
             catch (Exception e)
             {
@@ -156,7 +136,7 @@ namespace KKPEHeightLock
             try
             {
                 // ---- 1) 胶囊遮挡道具
-                foreach (var item in CollectItems())
+                foreach (var item in AllItems())
                 {
                     try
                     {
@@ -442,8 +422,8 @@ namespace KKPEHeightLock
         }
 
         /// <summary>
-        /// male 半透明：材质换 KKUSSalpha 并改 alpha。
-        /// 换 shader 前必须先迁移贴图/颜色（_MainTex→MainTex、_Color→Color），否则贴图丢失变白。
+        /// male 半透明：材质换 main_item_studio_alpha 并改 alpha（找不到才退回 KKUSSalpha）。
+        /// 换 shader 前必须先迁移贴图/颜色（_MainTex/Color 两套命名都要认），否则贴图丢失变白。
         /// alpha: 0 = 不处理，1 = 不透明。
         /// </summary>
         public static void ApplyMaleTransparency(float alpha)
@@ -456,11 +436,12 @@ namespace KKPEHeightLock
                 var studio = Singleton<Studio.Studio>.Instance;
                 if (studio == null || studio.dicObjectCtrl == null) return;
 
-                Shader kkussAlpha = FindKkussAlphaShader();
-                if (kkussAlpha == null)
+                string usedShader;
+                Shader alphaShader = FindAlphaShader(out usedShader);
+                if (alphaShader == null)
                 {
                     KKPEHeightLockPlugin.Log.LogWarning(
-                        "SceneTools: 找不到 KKUSSalpha（KKUSS 包没装 / MaterialEditor 没加载），male 半透明跳过");
+                        "SceneTools: 找不到 main_item_studio_alpha / KKUSSalpha，male 半透明跳过");
                     return;
                 }
 
@@ -519,7 +500,7 @@ namespace KKPEHeightLock
                                         genitalLog += GetNodePath(r.transform, 4) + "→" + mn + ",";
                                     continue;
                                 }
-                                if (MakeTransparent(mat, alpha, kkussAlpha,
+                                if (MakeTransparent(mat, alpha, alphaShader,
                                         ref swapped, ref unsupported, ref shaderLog)) mats++;
                                 else failed++;
                             }
@@ -529,7 +510,8 @@ namespace KKPEHeightLock
                 }
                 KKPEHeightLockPlugin.Log.LogMessage(
                     "SceneTools: male 半透明 处理 " + chars + " 个角色 / " + mats + " 个材质"
-                    + "（换 KKUSSalpha " + swapped + " / 失败 " + unsupported + " / 无 alpha 属性 " + failed
+                    + "（换 " + usedShader + " " + swapped + " / 失败 " + unsupported
+                    + " / 无 alpha 属性 " + failed
                     + " / 跳过性器材质 " + genital
                     + "，alpha=" + alpha.ToString("0.##") + "）");
                 if (!string.IsNullOrEmpty(bodyLog))
@@ -640,11 +622,33 @@ namespace KKPEHeightLock
         }
 
         /// <summary>
-        /// 找 KKUSSalpha 这个 shader：依次试已加载的 Shader、Shader.Find、
-        /// MaterialEditor 的 LoadedShaders（KKUSSalpha 平时没有材质引用，后者最稳）。
+        /// 半透明要用的 shader，按优先级：main_item_studio_alpha（Shader Forge 的道具透明 shader，
+        /// 自带法线/发光通道，光照和原材质最接近）→ KKUSSalpha（兜底）。
         /// </summary>
-        private static Shader FindKkussAlphaShader()
+        private static readonly string[] AlphaShaderCandidates =
         {
+            "main_item_studio_alpha", "KKUSSalpha"
+        };
+
+        private static Shader FindAlphaShader(out string usedName)
+        {
+            for (int i = 0; i < AlphaShaderCandidates.Length; i++)
+            {
+                var sh = FindShaderByName(AlphaShaderCandidates[i]);
+                if (sh != null) { usedName = AlphaShaderCandidates[i]; return sh; }
+            }
+            usedName = null;
+            return null;
+        }
+
+        /// <summary>
+        /// 按名字找 shader：先翻已加载的（含 Shader Forge/ 前缀的各种写法），
+        /// 再 Shader.Find 全名，最后查 MaterialEditor 的 LoadedShaders
+        /// —— 这类 shader 平时没有材质引用，靠前两条经常找不到。
+        /// </summary>
+        private static Shader FindShaderByName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return null;
             try
             {
                 var all = Resources.FindObjectsOfTypeAll<Shader>();
@@ -655,14 +659,16 @@ namespace KKPEHeightLock
                         var sh = all[i];
                         if (sh == null) continue;
                         string n = sh.name ?? "";
-                        if (n == "KKUSSalpha" || n.EndsWith("/KKUSSalpha", StringComparison.OrdinalIgnoreCase))
+                        if (n == name || n.EndsWith("/" + name, StringComparison.OrdinalIgnoreCase))
                             return sh;
                     }
                 }
             }
             catch (Exception) { }
 
-            var direct = Shader.Find("KKUSSalpha");
+            var direct = Shader.Find(name);
+            if (direct != null) return direct;
+            direct = Shader.Find("Shader Forge/" + name);
             if (direct != null) return direct;
 
             try
@@ -672,9 +678,11 @@ namespace KKPEHeightLock
                     ? t.GetField("LoadedShaders", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
                     : null;
                 var dict = f != null ? f.GetValue(null) as System.Collections.IDictionary : null;
-                if (dict != null && dict.Contains("KKUSSalpha"))
+                if (dict != null)
                 {
-                    var data = dict["KKUSSalpha"];
+                    object data = null;
+                    if (dict.Contains(name)) data = dict[name];
+                    else if (dict.Contains("Shader Forge/" + name)) data = dict["Shader Forge/" + name];
                     if (data != null)
                     {
                         var p = data.GetType().GetProperty("Shader");
@@ -688,13 +696,13 @@ namespace KKPEHeightLock
         }
 
         /// <summary>
-        /// 把一个材质换成 KKUSSalpha 并设透明度。返回是否真的动了它。
+        /// 把一个材质换成 alphaShader 并设透明度。返回是否真的动了它。
         ///
         /// 关键顺序：**先读旧贴图/颜色 → 再换 shader → 再写回**。
-        /// 原生 shader 的属性名是 _MainTex/_Color，KKUSS 是 MainTex/Color，
-        /// 换完再读旧属性就取不到了，衣服会变纯白。
+        /// 原生/KKUSS 的属性名不带下划线（MainTex/Color），Shader Forge 的带下划线
+        /// （_MainTex/_alpha），所以两边都写，靠 HasProperty 过滤。
         /// </summary>
-        private static bool MakeTransparent(Material mat, float alpha, Shader kkussAlpha,
+        private static bool MakeTransparent(Material mat, float alpha, Shader alphaShader,
                                             ref int swapped, ref int unsupported, ref string logShaders)
         {
             if (mat == null) return false;
@@ -702,37 +710,40 @@ namespace KKPEHeightLock
             if (logShaders.Length < 700)
                 logShaders += (logShaders.Length > 0 ? " | " : "") + (sn.Length > 0 ? sn : "?");
 
-            if (kkussAlpha == null) { unsupported++; return false; }
+            if (alphaShader == null) { unsupported++; return false; }
 
             // --- 先捞旧值（换 shader 后旧属性就没了）
             Texture mainTex = GetTex(mat, "_MainTex");
             if (mainTex == null) mainTex = GetTex(mat, "MainTex");
             Texture normalMap = GetTex(mat, "_NormalMap");
             if (normalMap == null) normalMap = GetTex(mat, "NormalMap");
+            if (normalMap == null) normalMap = GetTex(mat, "_NormalMapR");     // main_item_studio_alpha 的法线槽
             Texture alphaMask = GetTex(mat, "_AlphaMask");
             if (alphaMask == null) alphaMask = GetTex(mat, "AlphaMask");
             Texture colorMask = GetTex(mat, "_ColorMask");
             if (colorMask == null) colorMask = GetTex(mat, "ColorMask");
+            Texture detailMask = GetTex(mat, "_DetailMask");
+            if (detailMask == null) detailMask = GetTex(mat, "DetailMask");
 
             Color color = GetColorProp(mat, "_Color", GetColorProp(mat, "Color", Color.white));
             Color color2 = GetColorProp(mat, "_ShadowColor", GetColorProp(mat, "Color2", Color.white));
             Color lineColor = GetColorProp(mat, "_LineColor", GetColorProp(mat, "LineColor", Color.white));
 
-            if (mat.shader != kkussAlpha)
+            if (mat.shader != alphaShader)
             {
-                try { mat.shader = kkussAlpha; swapped++; }
+                try { mat.shader = alphaShader; swapped++; }
                 catch (Exception) { unsupported++; return false; }
             }
 
-            // --- 写回（KKUSS 属性名不带下划线）
-            try { if (mainTex != null && mat.HasProperty("MainTex")) mat.SetTexture("MainTex", mainTex); } catch (Exception) { }
-            try { if (normalMap != null && mat.HasProperty("NormalMap")) mat.SetTexture("NormalMap", normalMap); } catch (Exception) { }
-            try { if (alphaMask != null && mat.HasProperty("AlphaMask")) mat.SetTexture("AlphaMask", alphaMask); } catch (Exception) { }
-            try { if (colorMask != null && mat.HasProperty("ColorMask")) mat.SetTexture("ColorMask", colorMask); } catch (Exception) { }
+            // --- 写回：两套命名都试，没有的属性 HasProperty 会挡掉
+            SetTexBoth(mat, "MainTex", mainTex);
+            SetTexBoth(mat, "NormalMap", normalMap);
+            SetTexBoth(mat, "NormalMapR", normalMap);
+            SetTexBoth(mat, "AlphaMask", alphaMask);
+            SetTexBoth(mat, "ColorMask", colorMask);
+            SetTexBoth(mat, "DetailMask", detailMask);
 
             bool touched = false;
-            // KKUSS 的 manifest 写的是不带下划线的 Color / Color2 / LineColor，
-            // 但 Unity 侧实际属性名可能是 _Color / _Color2 / _LineColor —— 两种都写。
             try
             {
                 color.a = alpha;
@@ -745,6 +756,8 @@ namespace KKPEHeightLock
                 color2.a = alpha;
                 if (mat.HasProperty("Color2")) mat.SetColor("Color2", color2);
                 if (mat.HasProperty("_Color2")) mat.SetColor("_Color2", color2);
+                if (mat.HasProperty("_ShadowColor")) mat.SetColor("_ShadowColor", color2);
+                if (mat.HasProperty("ShadowColor")) mat.SetColor("ShadowColor", color2);
             }
             catch (Exception) { }
             try
@@ -755,8 +768,8 @@ namespace KKPEHeightLock
             }
             catch (Exception) { }
 
-            // 用户指定：改 KKUSSalpha 的 alpha。属性名可能是 alpha / _alpha / _Alpha，
-            // 不靠猜 —— 遍历 shader 属性，凡是名字含 alpha/opacity/transparen 的 Float/Range 都设一遍。
+            // 主透明度：main_item_studio_alpha 是 _alpha，KKUSS 可能是 alpha/_Alpha，不靠猜 ——
+            // 遍历 shader 属性，凡是名字含 alpha/opacity/transparen 的 Float/Range 都设一遍。
             int propCount = 0;
             try { propCount = mat.shader.GetPropertyCount(); } catch (Exception) { propCount = 0; }
             for (int pi = 0; pi < propCount; pi++)
@@ -818,6 +831,14 @@ namespace KKPEHeightLock
         {
             try { return (m != null && m.HasProperty(prop)) ? m.GetTexture(prop) : null; }
             catch (Exception) { return null; }
+        }
+
+        /// <summary>贴图同时按「带下划线 / 不带下划线」两种写法写，目标 shader 有哪个用哪个。</summary>
+        private static void SetTexBoth(Material mat, string prop, Texture tex)
+        {
+            if (mat == null || tex == null) return;
+            try { if (mat.HasProperty(prop)) mat.SetTexture(prop, tex); } catch (Exception) { }
+            try { if (mat.HasProperty("_" + prop)) mat.SetTexture("_" + prop, tex); } catch (Exception) { }
         }
 
         private static Color GetColorProp(Material m, string prop, Color def)

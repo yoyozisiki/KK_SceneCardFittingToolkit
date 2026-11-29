@@ -349,7 +349,6 @@ namespace KKPEHeightLock
             int mats = 0, failed = 0;
             _shaderLog = "";
             _copiedTex.Clear();
-
             foreach (var kv in studio.dicObjectCtrl)
             {
                 var oc = kv.Value as Studio.OCIChar;

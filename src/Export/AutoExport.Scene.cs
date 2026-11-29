@@ -301,7 +301,21 @@ namespace KKPEHeightLock
             if (o.LockHeight)
                 for (int i = 0; i < swapped.Count; i++) BodySnap.LockHeight(swapped[i]);
 
+            // 乳量骨骼要逐帧压：KKPE/HSPE 的骨骼模块每帧回写，只在 Compose 里写一次会被盖掉
+            for (int i = 0; i < swapped.Count; i++)
+                BodySnap.LockBust(swapped[i], o.BustFromScene ? scenes[i] : null);
+
             Log($"替换完成：{done} 个 female（显示用主卡 {byMain} / 显示用次卡 {bySub} / 隐藏用主卡 {byHidden}）");
+
+            // 乳量复刻到底抄了哪些东西 —— 滑块数值一样但胸不一样时，答案通常在这行
+            if (o.BustFromScene && scenes.Count > 0)
+            {
+                var s0 = scenes[0];
+                int nb = s0.bustBoneScale != null ? s0.bustBoneScale.Count : 0;
+                int np = s0.bustPhysics != null ? s0.bustPhysics.Count : 0;
+                Log($"[乳量] 取自场景：滑块 10 项 + 乳晕 + bust 骨骼 {nb} 根 + 物理参数 {np} 项"
+                    + (nb == 0 && np == 0 ? "（没读到骨骼/物理，只复刻了滑块和乳晕）" : ""));
+            }
         }
 
         /// <summary>给第 n 个显示中的 female（0 起）挑一张卡。tag 用来打日志：主 / 次1 / 次随机。</summary>

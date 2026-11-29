@@ -203,7 +203,7 @@ namespace KKPEHeightLock
                 KKPEHeightLockPlugin.ExportShapeFromScene.Value, L10n.T("  体型滑块"), _toggle,
                 GUILayout.Width(128), GUILayout.Height(28));
             KKPEHeightLockPlugin.ExportBustFromScene.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportBustFromScene.Value, L10n.T("  乳量/物理"), _toggle,
+                KKPEHeightLockPlugin.ExportBustFromScene.Value, L10n.T("  乳量+骨骼"), _toggle,
                 GUILayout.Width(128), GUILayout.Height(28));
             KKPEHeightLockPlugin.ExportBoneFromScene.Value = GUILayout.Toggle(
                 KKPEHeightLockPlugin.ExportBoneFromScene.Value, L10n.T("  骨架类型"), _toggle,
