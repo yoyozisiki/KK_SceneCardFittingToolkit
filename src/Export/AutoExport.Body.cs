@@ -426,6 +426,13 @@ namespace KKPEHeightLock
                 catch (Exception ex) { Log("锁定乳量骨骼失败：" + ex.Message); }
             }
 
+            internal static int HeightCount { get { return _heights.Count; } }
+
+            internal static void ClearAll()
+            {
+                try { _heights.Clear(); } catch (Exception) { }
+            }
+
             private static HeightEntry EntryOrNull(Studio.OCIChar oci)
             {
                 for (int i = 0; i < _heights.Count; i++)

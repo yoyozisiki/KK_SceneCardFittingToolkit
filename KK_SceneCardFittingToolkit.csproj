@@ -123,7 +123,13 @@
     <DeployFileName>kk_scenecardfittingtoolkit.dll</DeployFileName>
     <DeployGameDir Condition="'$(DeployGameDir)' == ''">$(GameDir)\BepInEx\plugins</DeployGameDir>
     <DeployOutputDir Condition="'$(DeployOutputDir)' == ''">$(MSBuildProjectDirectory)\output\BepInEx\plugins</DeployOutputDir>
+    <WatchDirName>kk_scenecardfittingtoolkit_watch</WatchDirName>
   </PropertyGroup>
+
+  <ItemGroup>
+    <WatchFiles Include="$(MSBuildProjectDirectory)\watch\**\*"
+                Exclude="$(MSBuildProjectDirectory)\watch\__pycache__\**;$(MSBuildProjectDirectory)\watch\*.bak" />
+  </ItemGroup>
 
   <Target Name="DeployPlugin" AfterTargets="Build" Condition="'$(SkipDeploy)' != 'true'">
     <Copy SourceFiles="$(TargetPath)"
@@ -143,6 +149,21 @@
              Text="  [部署] output     → $(DeployOutputDir)\$(DeployFileName)" />
     <Warning Condition="!Exists('$(DeployOutputDir)')"
              Text="[部署] 跳过：output 目录不存在（$(DeployOutputDir)）" />
+  </Target>
+
+  <!-- 外部监控脚本随插件一起部署：plugin 目录下 kk_scenecardfittingtoolkit_watch/。
+       点开始导出时插件会自己拉起这里面的 export_watch.py。 -->
+  <Target Name="DeployWatch" AfterTargets="Build" Condition="'$(SkipDeploy)' != 'true'">
+    <Copy SourceFiles="@(WatchFiles)"
+          DestinationFiles="@(WatchFiles->'$(DeployGameDir)\$(WatchDirName)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue"
+          Condition="Exists('$(DeployGameDir)')" />
+    <Copy SourceFiles="@(WatchFiles)"
+          DestinationFiles="@(WatchFiles->'$(DeployOutputDir)\$(WatchDirName)\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue"
+          Condition="Exists('$(DeployOutputDir)')" />
+    <Message Importance="high" Condition="Exists('$(DeployGameDir)')"
+             Text="  [部署] 监控脚本 → $(DeployGameDir)\$(WatchDirName)" />
   </Target>
 
 </Project>

@@ -13,6 +13,36 @@
 
 ---
 
+## 未发布（当前源码，版本号不变）
+
+### 移除：内存诊断与自测代码
+
+内存诊断、材质嗅探、堆上限、自测（`AutoExport.Diag.cs` / `MaterialSpy.cs` / `UndoTrim.cs` /
+`LogMemory` / `HeapMB` / 堆上限·测试张数·诊断间隔等配置项和设置页输入）整体删掉，
+Release 产物里不再留任何相关代码与字符串。自测源码挪到不参与编译的 `test/`，
+只做留档。内存监控改由外部脚本负责。
+
+### 新增：外部导出监控（插件内 `watch/`，随插件一起部署）
+
+- `src/Export/AutoExport.External.cs`：把进度写进 `BepInEx/config/kk_export_status.json`
+  （pid / 状态 / 当前卡 / 总数 / 已完成 / 输出目录 / 分段目录），从 `kk_export_command.txt`
+  读命令 — `memory_low`（只置标志，当前这张录完在卡间停手）、`resume`（按快照续导，
+  VideoExport 没就绪每 2 秒重试）、`cancel`、`status`。
+- 点「开始导出」时插件自己拉起 `watch/export_watch.py`（pythonw 优先，找不到再按
+  `%LOCALAPPDATA%\Python`、`C:\Python3xx` 等常见目录找），导出结束脚本自行退出。
+  部署目标是 `BepInEx/plugins/kk_scenecardfittingtoolkit_watch/`。
+- `watch/export_watch.py`：盯本机可用物理内存，连续 N 次低于门槛就发 `memory_low`；
+  收到卡间停止后保存任务快照 → 关游戏 → 用**清理过 `DOORSTOP_*` / `BEPINEX_*` 环境变量**
+  的独立进程重启（不清会卡在 splash：进程在、但不写日志）→ 等新 pid → 发 `resume`。
+  启动 45 秒没写状态就判定卡住、杀掉重来（最多 2 次）。
+- 配置 `watch/config.json`：内存门槛 3 GB、检查间隔、卡间等待、重启等待、强制结束超时等。
+- 设置页「续导」开关保留，旁边文案说明重启后会跳过已完成的卡。
+
+**已验证**：5 张卡导出中途把本机可用内存压到 1.15 GB → 第 1 张录完停手 → 快照 →
+重启（14 秒起来）→ 自动续导 → 2~5 张接着导完，5/5 成功 0 失败，分段清单跨轮次正确衔接。
+
+---
+
 ## 2.4.1
 
 ### 修复：全局皮肤误把连裤袜网格（cf_m_bodyteights）当成身体材质

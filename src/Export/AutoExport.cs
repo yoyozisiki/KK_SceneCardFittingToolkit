@@ -65,11 +65,13 @@ namespace KKPEHeightLock
                 if (VeCtl.IsRecording) _pauseInterrupt = true;
                 SetPhase("已暂停：按 ESC 继续");
                 Log("==== 已暂停：按 ESC 继续（正在录的这张卡会重录）====");
+                WriteStatus("paused");
             }
             else
             {
                 SetPhase("继续…");
                 Log("==== 继续导出 ====");
+                WriteStatus("running");
             }
         }
 
@@ -269,6 +271,9 @@ namespace KKPEHeightLock
             _pauseInterrupt = false;
             PreviewMode = false;
             Running = true;
+            ResetExternal();
+            WriteQueue(opts.Scenes);
+            StartWatch();          // 插件自己拉起 Python，导出结束 Python 自行退出
             _suppressGui = opts.RealtimeFx;
             // 走 ReShade 通路时截的是最终画面，必须先把整屏清干净
             if (opts.RealtimeFx) EnterCinemaMode();
@@ -280,6 +285,7 @@ namespace KKPEHeightLock
             Progress = 0f;
             lock (_logLock) _log.Clear();
             _host.StartCoroutine(RunBatch(opts));
+            WriteStatus("running");
             return true;
         }
 
@@ -392,13 +398,13 @@ namespace KKPEHeightLock
             string segRoot = Path.Combine(root, "segments_" + stamp);
             try { Directory.CreateDirectory(segRoot); }
             catch (Exception e) { Log("建输出目录失败：" + e.Message); }
+            SetOutputRoots(root, segRoot);
 
             // 续导：上一次没跑完的批次里已导出的卡，这次直接跳过
             PrepareResume(root, segRoot);
 
             Log($"==== 开始批量导出：{o.Scenes.Count} 张场景卡 ====");
             Log($"输出目录：{root}");
-            LogMemory("批量开始");
             Log($"参数：{o.Fps}fps，时长=按 Timeline / 下限 {o.MinSeconds:0.##}s（短卡补齐）"
                 + $"，头尾各 {o.FadeSeconds:0.##}s 淡入淡出（直出）"
                 + $"，去码={Yn(o.Decensor)}，去球={Yn(o.RemoveSpheres)}，替换 female={Yn(o.ReplaceFemale)}");
@@ -431,8 +437,13 @@ namespace KKPEHeightLock
                 }
                 if (CancelRequested) break;
 
-                // 卡与卡之间看一次内存：Boehm 堆只涨不退，撑不住时它直接 abort，来不及收尾
-                if (HeapOverLimit()) break;
+                // 内存监控在 Python 侧：它发来标志后，这里只负责在卡间停手，
+                // 当前这张已经录完落盘，下一张不加载，交给 Python 重启续导
+                if (ConsumeRestartFlag())
+                {
+                    OnStoppedBetweenCards("memory");
+                    break;
+                }
 
                 // 续导：这张卡上次已经导过，直接接上，不重新加载
                 string done = ResumedSegmentFor(o.Scenes[i], i + 1);
@@ -440,6 +451,7 @@ namespace KKPEHeightLock
                 {
                     Segments.Add(done);
                     Progress = (float)(i + 1) / o.Scenes.Count;
+                    WriteStatus("running");
                     skipped++;
                     i++;
                     continue;
@@ -450,7 +462,7 @@ namespace KKPEHeightLock
                 CurrentSceneName = Path.GetFileNameWithoutExtension(scene);
                 Progress = (float)i / o.Scenes.Count;
                 Log($"---- [{i + 1}/{o.Scenes.Count}] {CurrentSceneName} ----");
-                LogMemory("开卡前");
+                WriteStatus("running");
 
                 _pauseInterrupt = false;
                 int attempt = 0;
@@ -500,6 +512,7 @@ namespace KKPEHeightLock
                     if (!CancelRequested) Failures.Add(CurrentSceneName + "：没有产出视频");
                 }
                 Progress = (float)(i + 1) / o.Scenes.Count;
+                WriteStatus("running");
 
                 // 兜底：ExportOne 中途出错时 hold 可能还开着，时间轴会一直冻着
                 HoldTimeline = false;
@@ -534,7 +547,7 @@ namespace KKPEHeightLock
                 Log($"续导：把上次已导完的 {leftovers.Count} 段补在成片前面（共 {mergeList.Count} 段）");
             }
 
-            if (o.Merge && mergeList.Count > 1 && !_heapStopped)
+            if (o.Merge && mergeList.Count > 1 && !StoppedForResume)
             {
                 SetPhase("合并 " + mergeList.Count + " 段视频…");
                 string merged = Path.Combine(root, "merged_" + stamp + "_" + mergeList.Count + "scenes.mp4");
@@ -558,7 +571,7 @@ namespace KKPEHeightLock
 
             // 保留分段 = 每段的 mp4 留着方便单独用；不保留就连 VideoExport 的临时目录一起清掉
             // 内存叫停时不删：这些片段还要给下一次续导用
-            if (mergeList.Count > 1 && o.Merge && !o.KeepSegments && !_heapStopped)
+            if (mergeList.Count > 1 && o.Merge && !o.KeepSegments && !StoppedForResume)
             {
                 int removed = 0;
                 try
@@ -582,22 +595,28 @@ namespace KKPEHeightLock
 
             Log($"==== 全部结束，用时 {(Time.realtimeSinceStartup - t0):0.0}s，"
                 + $"成功 {Segments.Count} / {o.Scenes.Count} ====");
-            if (_heapStopped)
-                Log("==== 内存到顶提前收尾：分段都留着（未合并）。重启游戏后再点导出，"
+            if (StoppedForResume)
+                Log("==== 卡间提前收尾：分段都留着（未合并）。重启游戏后再点导出，"
                     + "会自动跳过已完成的卡接着导，全部导完才合并 ====");
             if (Failures.Count > 0)
             {
                 Log("失败清单：");
                 for (int fi = 0; fi < Failures.Count; fi++) Log("  · " + Failures[fi]);
             }
-            SetPhase(_heapStopped
-                ? "已自动停止（内存到顶）：重启游戏后再点导出继续"
+            SetPhase(StoppedForResume
+                ? "已自动停止（卡间收尾）：重启游戏后再点导出继续"
                 : (MergedOutput != null ? "完成：" + Path.GetFileName(MergedOutput) : "完成"));
             Finish();
         }
 
         private static void Finish()
         {
+            bool preview = PreviewMode;
+            string state = "done";
+            string reason = "";
+            if (_externalStopped) { state = "stopped"; reason = _externalStopReason; }
+            else if (CancelRequested) { state = "stopped"; reason = "cancel"; }
+
             Running = false;
             PreviewMode = false;
             CancelRequested = false;
@@ -607,29 +626,11 @@ namespace KKPEHeightLock
             ApplyFade(0f);             // 别把黑场留在画面上
             ExitCinemaMode();          // 把静音的 GUI / Canvas / 窗口全部还原
             Progress = 1f;
+            if (!preview) WriteStatus(state, reason);
         }
 
         private static string Yn(bool b) { return b ? "开" : "关"; }
 
-        /// <summary>
-        /// 打一行内存用量。批量导出时用来盯泄漏：Unity 侧（贴图/网格/材质）和托管堆分开看。
-        /// </summary>
-        internal static void LogMemory(string tag)
-        {
-            try
-            {
-                long total = 0, reserved = 0, mono = 0;
-                try { total = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong(); }
-                catch (Exception) { }
-                try { reserved = UnityEngine.Profiling.Profiler.GetTotalReservedMemoryLong(); }
-                catch (Exception) { }
-                try { mono = GC.GetTotalMemory(false); }
-                catch (Exception) { }
-                Log($"[内存] {tag}：Unity 已用 {total / 1048576}MB / 保留 {reserved / 1048576}MB"
-                    + $"，托管堆 {mono / 1048576}MB");
-            }
-            catch (Exception) { }
-        }
 
         /// <summary>
         /// 一张卡录完后的清理：Studio 换场景不会释放旧卡的贴图/网格/材质，
@@ -639,6 +640,7 @@ namespace KKPEHeightLock
         {
             // 先走一帧：Destroy 的对象在帧末才真正断开引用
             yield return null;
+
 
             AsyncOperation op = null;
             try { op = Resources.UnloadUnusedAssets(); }
@@ -650,9 +652,12 @@ namespace KKPEHeightLock
             }
 
             // 托管堆：Material 名字/属性名这些字符串只在 GC 时回收
-            try { GC.Collect(); } catch (Exception) { }
+            try
+            {
+                GC.Collect();
+            }
+            catch (Exception) { }
 
-            LogMemory("卡间清理后");
         }
 
         /// <summary>取文件名做日志。路径可能带非法字符，裸 Path.GetFileName 会抛异常。</summary>

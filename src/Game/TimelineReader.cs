@@ -57,6 +57,13 @@ namespace KKPEHeightLock
         // 同一张卡也会被反复问「哪些角色会被 timeline 取消隐藏」，同样缓存。
         private static readonly Dictionary<string, HashSet<int>> RevealCache = new Dictionary<string, HashSet<int>>();
 
+        /// <summary>清空缓存（诊断用）。</summary>
+        public static void ClearCache()
+        {
+            Cache.Clear();
+            RevealCache.Clear();
+        }
+
         /// <summary>读一张卡的 Timeline；没有时间轴返回 null。结果会缓存。</summary>
         public static Info Read(string path)
         {

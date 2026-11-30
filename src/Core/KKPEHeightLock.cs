@@ -78,6 +78,8 @@ namespace KKPEHeightLock
         internal static ConfigEntry<string> ExportTreeSel;
         internal static ConfigEntry<string> ExportOutputDir;
         internal static ConfigEntry<bool> ExportReplaceFemale;
+        // 隐藏角色也换卡（关掉只换显示中的，内存省一半以上）
+        internal static ConfigEntry<bool> ExportReplaceHidden;
         internal static ConfigEntry<bool> ExportShapeFromScene;
         internal static ConfigEntry<bool> ExportBustFromScene;
         internal static ConfigEntry<bool> ExportBoneFromScene;
@@ -93,9 +95,9 @@ namespace KKPEHeightLock
         internal static ConfigEntry<int> ExportResizeHeight;
         internal static ConfigEntry<bool> ExportMerge;
         internal static ConfigEntry<bool> ExportKeepSegments;
-        // 续导 / 防 OOM：上一次批次已导出的卡跳过；托管堆超上限就在卡间收尾
         internal static ConfigEntry<bool> ExportResume;
-        internal static ConfigEntry<int> ExportHeapLimitMB;
+        // 外部监控用哪个 Python（留空 = 自动找 pythonw.exe / python.exe / 常见安装目录）
+        internal static ConfigEntry<string> ExportWatchPython;
         internal static ConfigEntry<bool> ExportUncapFps;
         internal static ConfigEntry<int> ExportStartupDelay;
         internal static ConfigEntry<float> ExportReplaceSettle;
@@ -229,6 +231,9 @@ namespace KKPEHeightLock
                 "（自动保存）上次点开预览的场景卡路径。不用手改。");
             ExportOutputDir = Config.Bind("AutoExport", "OutputDir", "",
                 "成片输出目录。留空 = UserData/VideoExport/AutoExport。");
+            ExportReplaceHidden = Config.Bind("AutoExport", "ReplaceHiddenChars", true,
+                "隐藏角色也换角色卡（换装卡需要：同一个人的其他造型）。"
+                + "关掉只换显示中的角色，每次 ChangeChara 会留下一份 ChaFile，内存能省一半以上。");
             ExportReplaceFemale = Config.Bind("AutoExport", "ReplaceFemale", true,
                 "导出前把所有 female 替换成上面那张角色卡。");
             ExportShapeFromScene = Config.Bind("AutoExport", "ShapeFromScene", false,
@@ -295,9 +300,9 @@ namespace KKPEHeightLock
             ExportResume = Config.Bind("AutoExport", "Resume", true,
                 "续导：开跑前找上一次没跑完的 segments_* 目录，已经导出的卡直接跳过，"
                 + "合并时把它们按顺序带上。崩溃/手动停止后重启游戏再点导出，就从断点继续。");
-            ExportHeapLimitMB = Config.Bind("AutoExport", "HeapLimitMB", 10000,
-                "托管堆上限（MB）。Boehm GC 的堆只会涨不会退，涨到系统给不出内存时游戏直接闪退；"
-                + "每张卡之间检查一次，超了就在卡与卡之间干净收尾（不合并），重启游戏后继续。0 = 关闭。");
+            ExportWatchPython = Config.Bind("AutoExport", "WatchPython", "",
+                "外部监控脚本用哪个 Python。留空 = 自动找 pythonw.exe / python.exe，"
+                + "再退回 %LOCALAPPDATA%\\Python\\bin、C:\\Python3xx 等常见目录。");
             ExportStartupDelay = Config.Bind("AutoExport", "StartupDelay", 60,
                 "等 Studio 启动完成的**上限**（秒）。正常情况下插件一收到 KKAPI 的 "
                 + "SceneLoad 事件就开跑，用不到这个值；只有拿不到事件时才等满再带警告继续。");
@@ -407,6 +412,8 @@ namespace KKPEHeightLock
             AutoExport.TickTimelineHold();
             // 身高锁：动画写完骨骼之后、VideoExport 截帧之前压回去
             AutoExport.BodySnap.TickHeight();
+            // 外部监控脚本的命令通道（状态文件 / stop_after_card / 快照续导）
+            AutoExport.TickExternal();
         }
 
         private void OnGUI()

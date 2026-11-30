@@ -224,6 +224,7 @@ namespace KKPEHeightLock
                 if (Paused && !CancelRequested) SetPhase("已暂停：按 ESC 继续");
                 while (Paused && !CancelRequested) yield return null;
                 if (CancelRequested) { Log("[停止] 中断替换，剩余角色不再处理"); yield break; }
+                if (!slot.Visible && !o.ReplaceHidden) continue;
 
                 string card;
                 string tag;

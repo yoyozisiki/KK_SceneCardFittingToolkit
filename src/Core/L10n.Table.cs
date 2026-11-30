@@ -171,6 +171,10 @@ namespace KKPEHeightLock
                 { "  续导：跳过已导出的卡", "  Resume: skip exported cards" },
                 { "上次勾选", "Last selection" },
                 { "堆上限", "Heap limit" },
+                { "测试张数", "Test cards" },
+                { "诊断间隔", "Diag every" },
+                { "0 = 全部", "0 = all" },
+                { "0 = 关", "0 = off" },
                 { "MB（0 = 不检查）", "MB (0 = off)" },
                 { "续导：崩溃/停止后重启游戏再点导出，自动从断点继续；堆到上限会主动停在两张卡之间，不会等闪退。",
                   "Resume: after a crash/stop, relaunch and export again — it continues where it left off. "

@@ -40,6 +40,15 @@ namespace KKPEHeightLock
         private static readonly System.Collections.Generic.Dictionary<Studio.OCIChar, Vector3> _lockedScales =
             new System.Collections.Generic.Dictionary<Studio.OCIChar, Vector3>();
 
+        /// <summary>缓存里还留着多少个 OCIChar（诊断用）。</summary>
+        internal static int CacheCount { get { return _boneCache.Count; } }
+
+        /// <summary>把所有按角色缓存的引用全清掉（诊断用）。</summary>
+        internal static void ClearCaches()
+        {
+            try { _boneCache.Clear(); _lockedScales.Clear(); } catch (Exception) { }
+        }
+
         private static void EnsureReflection()
         {
             if (_reflectionReady) return;

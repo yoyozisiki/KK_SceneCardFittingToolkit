@@ -20,6 +20,9 @@ namespace KKPEHeightLock
 
         public bool ReplaceFemale = true;
 
+        /// <summary>隐藏角色也换卡（换装卡需要）。关掉只换显示中的角色，省一半以上内存。</summary>
+        public bool ReplaceHidden = true;
+
         // 体型四项：false = 取自角色卡，true = 取自场景原角色
         public bool ShapeFromScene;
         public bool BustFromScene;

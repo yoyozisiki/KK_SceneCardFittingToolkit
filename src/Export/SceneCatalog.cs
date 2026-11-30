@@ -154,6 +154,16 @@ namespace KKPEHeightLock
             }
         }
 
+        /// <summary>丢掉每张卡缓存的 Timeline 信息（诊断用）。</summary>
+        public static void ClearTimelineCache()
+        {
+            for (int i = 0; i < _items.Count; i++)
+            {
+                _items[i].tl = null;
+                _items[i].tlLoaded = false;
+            }
+        }
+
         public static void SetAll(bool on)
         {
             _checkedCount = 0;

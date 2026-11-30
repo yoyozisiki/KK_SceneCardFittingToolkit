@@ -248,17 +248,13 @@ namespace KKPEHeightLock
                 GUILayout.Width(180), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
-            // 续导 / 防闪退：几百张卡连录时 GC 堆只涨不退，到顶会直接把游戏 abort 掉
+            // 续导：内存由随插件启动的 Python 监控，不足时会在卡间重启游戏接着导
             GUILayout.BeginHorizontal();
             KKPEHeightLockPlugin.ExportResume.Value = GUILayout.Toggle(
                 KKPEHeightLockPlugin.ExportResume.Value, L10n.T("  续导：跳过已导出的卡"), _toggle,
                 GUILayout.Width(230), GUILayout.Height(28));
-            GUILayout.Label(L10n.T("堆上限"), _label, GUILayout.Width(64), GUILayout.Height(24));
-            IntField(KKPEHeightLockPlugin.ExportHeapLimitMB, 62);
-            GUILayout.Label(L10n.T("MB（0 = 不检查）"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
-            GUILayout.Label(L10n.T("续导：崩溃/停止后重启游戏再点导出，自动从断点继续；"
-                + "堆到上限会主动停在两张卡之间，不会等闪退。"), _labelSm);
+            GUILayout.Label(L10n.T("续导：导出中途重启游戏后，自动跳过已完成的卡继续导出。"), _labelSm);
 
             // male 半透明：总开关关掉就完全不碰 male 材质；打开才用数值（0 = 不处理，越小越透）
             GUILayout.BeginHorizontal();

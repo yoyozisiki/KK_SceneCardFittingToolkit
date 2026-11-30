@@ -1,0 +1,14 @@
+{
+  "memory_limit_gb": 3.0,
+  "check_interval_sec": 2.0,
+  "low_memory_hits": 2,
+  "stop_wait_sec": 600,
+  "restart_wait_sec": 300,
+  "force_kill_after_sec": 8,
+  "relaunch_delay_sec": 2.5,
+  "launch_stuck_sec": 45,
+  "launch_retries": 2,
+  "restart_on_crash": true,
+  "snapshot_dir": "",
+  "log_file": ""
+}

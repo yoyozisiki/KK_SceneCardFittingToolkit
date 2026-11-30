@@ -37,9 +37,6 @@ namespace KKPEHeightLock
         /// <summary>本次批次自己的完成清单（续导优先读它，读不到才按文件名猜）。</summary>
         private static string _manifestPath;
 
-        /// <summary>本次是被堆上限叫停的（收尾时不合并，等用户重启继续）。</summary>
-        private static bool _heapStopped;
-
         /// <summary>已完成清单文件名：一行「场景名 \t mp4 路径」。</summary>
         private const string ManifestName = "_done.tsv";
 
@@ -50,7 +47,6 @@ namespace KKPEHeightLock
             _segByName.Clear();
             _segPaths.Clear();
             _manifestPath = null;
-            _heapStopped = false;
         }
 
         private static void AddSeg(int idx, string name, string path)
@@ -255,27 +251,5 @@ namespace KKPEHeightLock
             catch (Exception) { }
         }
 
-        /// <summary>当前托管堆（MB）。Boehm 只涨不退，所以这个数只增不减。</summary>
-        internal static int HeapMB()
-        {
-            try { return (int)(GC.GetTotalMemory(false) / 1048576L); }
-            catch (Exception) { return 0; }
-        }
-
-        /// <summary>堆是否已经超过配置上限（0 = 不检查）。</summary>
-        private static bool HeapOverLimit()
-        {
-            int limit;
-            try { limit = KKPEHeightLockPlugin.ExportHeapLimitMB.Value; }
-            catch (Exception) { return false; }
-            if (limit <= 0) return false;
-            int mb = HeapMB();
-            if (mb < limit) return false;
-            _heapStopped = true;
-            Log($"[内存] 托管堆 {mb}MB ≥ 上限 {limit}MB：在两张卡之间停手，避免 GC 申请不到内存直接闪退。"
-                + "已录片段全部保留，重启游戏后再点一次导出就能接着导（会自动跳过已完成的卡）。");
-            SetPhase("已自动停止（内存到顶）：重启游戏后再点导出继续");
-            return true;
-        }
     }
 }
