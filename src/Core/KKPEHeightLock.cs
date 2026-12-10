@@ -68,6 +68,8 @@ namespace KKPEHeightLock
             // 同一个事件也用来判断「Studio 启动完成」：订阅要早，否则会漏掉默认场景那次
             AutoExport.HookSceneLoadEvent();
             ConfigPanel.Init(this);
+            // 第三方集成一次性验一遍，缺谁只影响那一块功能，日志里说清楚
+            PluginProbe.Run();
         }
 
         private void OnDestroy()

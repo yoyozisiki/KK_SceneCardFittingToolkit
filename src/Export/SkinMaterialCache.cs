@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using UnityEngine;
 
 namespace KKPEHeightLock
@@ -18,24 +17,6 @@ namespace KKPEHeightLock
     {
         private const string Magic = "KKSKIN01";
         private const int Version = 13;    // 缓存格式/取材质规则变了就 +1，旧文件自动重建
-
-        private class TexSnap
-        {
-            public string name;
-            public Vector2 offset, scale;
-            public bool hasOffset, hasScale;   // 记录里没这个值就别写，免得把 tiling 写成 0
-            public byte[] png;
-        }
-
-        private class MatSnap
-        {
-            public string name;
-            public string shader;
-            public int renderQueue;
-            public List<KeyValuePair<string, float>> floats = new List<KeyValuePair<string, float>>();
-            public List<KeyValuePair<string, Color>> colors = new List<KeyValuePair<string, Color>>();
-            public List<TexSnap> textures = new List<TexSnap>();
-        }
 
         private static List<MatSnap> _cache;
         private static string _cacheKey;
@@ -186,8 +167,8 @@ namespace KKPEHeightLock
                         string key = SkinBase(mat.name);
                         if (key == null) continue;
 
-                        Me.CopyEdits(go, mat);                 // 把该材质的编辑抓进 ME 的 CopyData
-                        var snap = Me.MakeSnap(key);           // 只取作者改过的属性
+                        MaterialEditorBridge.CopyEdits(go, mat);     // 把该材质的编辑抓进 ME 的 CopyData
+                        var snap = MaterialEditorBridge.MakeSnap(key);   // 只取作者改过的属性
                         if (snap != null && Find(list, key) == null) list.Add(snap);
                     }
                 }
@@ -347,8 +328,7 @@ namespace KKPEHeightLock
             if (studio == null || studio.dicObjectCtrl == null) return;
 
             int mats = 0, failed = 0;
-            _shaderLog = "";
-            _copiedTex.Clear();
+            MaterialEditorBridge.ResetReport();
             foreach (var kv in studio.dicObjectCtrl)
             {
                 var oc = kv.Value as Studio.OCIChar;
@@ -406,32 +386,23 @@ namespace KKPEHeightLock
             KKPEHeightLockPlugin.Log.LogMessage(
                 "SceneTools: 全局皮肤应用 " + mats + " 个材质"
                 + (failed > 0 ? "（失败 " + failed + "）" : "")
-                + (_shaderLog.Length > 0 ? "；shader：" + _shaderLog : "")
-                + (_copiedTex.Count > 0 ? "；贴图：" + string.Join(", ", _copiedTex.ToArray()) : ""));
+                + (MaterialEditorBridge.ShaderLog.Length > 0 ? "；shader：" + MaterialEditorBridge.ShaderLog : "")
+                + (MaterialEditorBridge.CopiedTextures.Count > 0
+                    ? "；贴图：" + string.Join(", ", MaterialEditorBridge.CopiedTextures.ToArray()) : ""));
         }
 
         private static void ApplyOne(GameObject go, Material mat, MatSnap s)
         {
-            if (Me.Apply(go, mat, s)) return;
+            if (MaterialEditorBridge.Apply(go, mat, s)) return;
 
             // 控制器没能换 shader（少数材质 ME 不收），退一步直接赋 Shader 对象
-            var sh = Me.FindShader(s.shader);
+            var sh = MaterialEditorBridge.FindShader(s.shader);
             if (sh == null) return;
-            NoteShader((mat.shader != null ? mat.shader.name : "?") + " → " + (sh.name ?? "?"));
+            MaterialEditorBridge.NoteShader((mat.shader != null ? mat.shader.name : "?") + " → " + (sh.name ?? "?"));
             mat.shader = sh;
         }
 
         // ======================================================== 小工具
-
-        private static string _shaderLog = "";
-        private static readonly List<string> _copiedTex = new List<string>();
-
-        private static void NoteShader(string pair)
-        {
-            if (string.IsNullOrEmpty(pair) || _shaderLog.Length > 300) return;
-            if (_shaderLog.IndexOf(pair, StringComparison.OrdinalIgnoreCase) >= 0) return;
-            _shaderLog += (_shaderLog.Length > 0 ? " | " : "") + pair;
-        }
 
         /// <summary>
         /// 只认 cf_m_ 后面那个英文词正好是 body / face 的材质：
@@ -470,258 +441,6 @@ namespace KKPEHeightLock
             return string.IsNullOrEmpty(s)
                 ? ""
                 : s.Replace("(Instance)", "").Replace(" Instance", "").Trim();
-        }
-
-        // ======================================================== MaterialEditor 桥
-
-        /// <summary>
-        /// 反射调用 MaterialEditor 的角色控制器（MaterialEditorCharaController）。
-        /// 它的 CopyData 里存着作者的全部编辑，贴图字节也在里面（mat.GetTexture 拿不到）。
-        /// </summary>
-        private static class Me
-        {
-            private const BindingFlags F = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-            private const BindingFlags MS = BindingFlags.Public | BindingFlags.Instance;
-
-            private static bool _init;
-            private static object _charEnum;
-            private static MethodInfo _copyEdits, _setShader, _setQueue, _setFloat, _setColor,
-                                      _setTexture, _setTexOffset, _setTexScale;
-            private static object _copyData;
-            private static IDictionary _loadedShaders;
-            private static FieldInfo _shaderField;
-
-            private static void Init(MonoBehaviour ctrl)
-            {
-                if (_init || ctrl == null) return;
-                _init = true;
-                try
-                {
-                    var t = ctrl.GetType();
-                    foreach (var m in t.GetMethods(MS))
-                    {
-                        int n = m.GetParameters().Length;
-                        var ps = m.GetParameters();
-                        if (m.Name == "MaterialCopyEdits" && n == 4) _copyEdits = m;
-                        else if (m.Name == "SetMaterialShader" && n == 6) _setShader = m;
-                        else if (m.Name == "SetMaterialShaderRenderQueue" && n == 6) _setQueue = m;
-                        else if (m.Name == "SetMaterialFloatProperty" && n == 7) _setFloat = m;
-                        else if (m.Name == "SetMaterialColorProperty" && n == 7) _setColor = m;
-                        else if (m.Name == "SetMaterialTexture" && n == 6 && ps[4].ParameterType == typeof(byte[])) _setTexture = m;
-                        else if (m.Name == "SetMaterialTextureOffset" && n == 7 && ps[4].ParameterType == typeof(Vector2)) _setTexOffset = m;
-                        else if (m.Name == "SetMaterialTextureScale" && n == 7 && ps[4].ParameterType == typeof(Vector2)) _setTexScale = m;
-                    }
-                    if (_setShader != null)
-                    {
-                        var ot = _setShader.GetParameters()[1].ParameterType;
-                        if (ot.IsEnum) _charEnum = Enum.Parse(ot, "Character");
-                    }
-
-                    // 静态 CopyData / LoadedShaders
-                    var baseType = t.Assembly.GetType("MaterialEditorAPI.MaterialEditorPluginBase", false);
-                    if (baseType != null)
-                    {
-                        var cd = baseType.GetField("CopyData", BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
-                        _copyData = cd != null ? cd.GetValue(null) : null;
-                        var ls = baseType.GetField("LoadedShaders", BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
-                        _loadedShaders = ls != null ? ls.GetValue(null) as IDictionary : null;
-                    }
-
-                    KKPEHeightLockPlugin.Log.LogMessage("SceneTools: MaterialEditor 接口已就绪"
-                        + "（CopyEdits=" + (_copyEdits != null) + "，SetShader=" + (_setShader != null)
-                        + "，SetTexture=" + (_setTexture != null) + "，LoadedShaders="
-                        + (_loadedShaders != null ? _loadedShaders.Count.ToString() : "无") + "）");
-                }
-                catch (Exception e)
-                {
-                    KKPEHeightLockPlugin.Log.LogWarning("SceneTools: 反射 MaterialEditor 失败：" + e.Message);
-                }
-            }
-
-            private static GameObject _lastGo;
-            private static MonoBehaviour _lastCtrl;
-
-            private static MonoBehaviour Controller(GameObject go)
-            {
-                if (go == null) return null;
-                if (_lastGo == go) return _lastCtrl;
-                _lastGo = go;
-                _lastCtrl = null;
-                var mbs = go.GetComponents<MonoBehaviour>();
-                for (int i = 0; i < mbs.Length; i++)
-                    if (mbs[i] != null && mbs[i].GetType().Name == "MaterialEditorCharaController") { _lastCtrl = mbs[i]; break; }
-                if (_lastCtrl != null) Init(_lastCtrl);
-                return _lastCtrl;
-            }
-
-            /// <summary>把源材质的编辑抓进 CopyData（等价 MaterialEditor 的 Copy Edits）。</summary>
-            public static void CopyEdits(GameObject go, Material mat)
-            {
-                var ctrl = Controller(go);
-                if (ctrl == null || _copyEdits == null || _charEnum == null) return;
-                try { _copyEdits.Invoke(ctrl, new object[] { 0, _charEnum, mat, go }); }
-                catch (Exception) { }
-            }
-
-            /// <summary>读 CopyData → MatSnap。没有记录返回 null。</summary>
-            public static MatSnap MakeSnap(string name)
-            {
-                if (_copyData == null) return null;
-                try
-                {
-                    var t = _copyData.GetType();
-                    var s = new MatSnap { name = name };
-
-                    var shaders = Get(t, "MaterialShaderList");
-                    if (shaders != null)
-                        foreach (var it in shaders)
-                        {
-                            var ft = it.GetType();
-                            var fn = ft.GetField("ShaderName");
-                            var fr = ft.GetField("RenderQueue");
-                            s.shader = fn != null ? fn.GetValue(it) as string : null;
-                            var rq = fr != null ? fr.GetValue(it) : null;
-                            if (rq is int) s.renderQueue = (int)rq;
-                            break;
-                        }
-
-                    var floats = Get(t, "MaterialFloatPropertyList");
-                    if (floats != null)
-                        foreach (var it in floats)
-                        {
-                            var ft = it.GetType();
-                            var fp = ft.GetField("Property");
-                            var fv = ft.GetField("Value");
-                            if (fp == null || fv == null) continue;
-                            var p = fp.GetValue(it) as string;
-                            if (string.IsNullOrEmpty(p)) continue;
-                            s.floats.Add(new KeyValuePair<string, float>(p, (float)fv.GetValue(it)));
-                        }
-
-                    var colors = Get(t, "MaterialColorPropertyList");
-                    if (colors != null)
-                        foreach (var it in colors)
-                        {
-                            var ft = it.GetType();
-                            var fp = ft.GetField("Property");
-                            var fv = ft.GetField("Value");
-                            if (fp == null || fv == null) continue;
-                            var p = fp.GetValue(it) as string;
-                            if (string.IsNullOrEmpty(p)) continue;
-                            s.colors.Add(new KeyValuePair<string, Color>(p, (Color)fv.GetValue(it)));
-                        }
-
-                    var texs = Get(t, "MaterialTexturePropertyList");
-                    if (texs != null)
-                        foreach (var it in texs)
-                        {
-                            var ft = it.GetType();
-                            var fp = ft.GetField("Property");
-                            var fd = ft.GetField("Data");
-                            var fo = ft.GetField("Offset");
-                            var fs = ft.GetField("Scale");
-                            if (fp == null) continue;
-                            var p = fp.GetValue(it) as string;
-                            if (string.IsNullOrEmpty(p)) continue;
-                            var tx = new TexSnap { name = p, png = fd != null ? fd.GetValue(it) as byte[] : null };
-                            var o = fo != null ? fo.GetValue(it) : null;
-                            var sc = fs != null ? fs.GetValue(it) : null;
-                            if (o is Vector2) { tx.offset = (Vector2)o; tx.hasOffset = true; }
-                            if (sc is Vector2) { tx.scale = (Vector2)sc; tx.hasScale = true; }
-                            s.textures.Add(tx);
-                        }
-
-                    if (string.IsNullOrEmpty(s.shader) && s.floats.Count == 0
-                        && s.colors.Count == 0 && s.textures.Count == 0) return null;
-                    return s;
-                }
-                catch (Exception) { return null; }
-            }
-
-            private static IEnumerable Get(Type t, string field)
-            {
-                var f = t.GetField(field, F);
-                return f != null ? f.GetValue(_copyData) as IEnumerable : null;
-            }
-
-            /// <summary>把快照写到目标材质；返回 shader 是否已生效。</summary>
-            public static bool Apply(GameObject go, Material mat, MatSnap s)
-            {
-                var ctrl = Controller(go);
-                if (ctrl == null || _setShader == null || _charEnum == null) return false;
-                try
-                {
-                    string before = mat.shader != null ? mat.shader.name : "?";
-
-                    if (!string.IsNullOrEmpty(s.shader))
-                        _setShader.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.shader, go, true });
-
-                    if (_setQueue != null)
-                        try { _setQueue.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.renderQueue, go, true }); }
-                        catch (Exception) { }
-
-                    for (int i = 0; i < s.floats.Count; i++)
-                        try { _setFloat.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.floats[i].Key, s.floats[i].Value, go, true }); }
-                        catch (Exception) { }
-
-                    for (int i = 0; i < s.colors.Count; i++)
-                        try
-                        {
-                            var c = s.colors[i].Value;
-                            if (s.colors[i].Key.IndexOf("color", StringComparison.OrdinalIgnoreCase) >= 0) c.a = 1f;
-                            _setColor.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.colors[i].Key, c, go, true });
-                        }
-                        catch (Exception) { }
-
-                    for (int i = 0; i < s.textures.Count; i++)
-                    {
-                        var tx = s.textures[i];
-                        if (tx.png != null && tx.png.Length > 0)
-                            try
-                            {
-                                _setTexture.Invoke(ctrl, new object[] { 0, _charEnum, mat, tx.name, tx.png, go });
-                                if (!_copiedTex.Contains(tx.name)) _copiedTex.Add(tx.name);
-                            }
-                            catch (Exception) { }
-                        if (tx.hasOffset && _setTexOffset != null)
-                            try { _setTexOffset.Invoke(ctrl, new object[] { 0, _charEnum, mat, tx.name, tx.offset, go, true }); }
-                            catch (Exception) { }
-                        if (tx.hasScale && _setTexScale != null)
-                            try { _setTexScale.Invoke(ctrl, new object[] { 0, _charEnum, mat, tx.name, tx.scale, go, true }); }
-                            catch (Exception) { }
-                    }
-
-                    bool ok = mat.shader != null && string.Equals(mat.shader.name, s.shader, StringComparison.OrdinalIgnoreCase);
-                    if (ok) NoteShader(before + " → " + (mat.shader != null ? mat.shader.name : "?"));
-                    return ok;
-                }
-                catch (Exception e)
-                {
-                    KKPEHeightLockPlugin.Log.LogWarning("SceneTools: 写材质失败：" + e.Message);
-                    return false;
-                }
-            }
-
-            /// <summary>从 MaterialEditor 的 LoadedShaders 取真实 Shader 对象（zipmod shader 用 Shader.Find 找不到）。</summary>
-            public static Shader FindShader(string name)
-            {
-                if (string.IsNullOrEmpty(name) || _loadedShaders == null) return null;
-                try
-                {
-                    foreach (DictionaryEntry e in _loadedShaders)
-                    {
-                        string key = e.Key as string;
-                        if (key == null || key.IndexOf(name, StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        var data = e.Value;
-                        if (data == null) continue;
-                        if (_shaderField == null) _shaderField = data.GetType().GetField("Shader");
-                        var sh = _shaderField != null ? _shaderField.GetValue(data) as Shader : null;
-                        if (sh != null) return sh;
-                    }
-                }
-                catch (Exception) { }
-                return null;
-            }
         }
     }
 }

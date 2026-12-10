@@ -20,7 +20,7 @@
     <OutputPath>bin\</OutputPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>CS0169;CS0414;CS0649;CS0108;CS0114;CS0162</NoWarn>
-    <GameDir Condition="'$(GameDir)' == ''">D:\game\LL\LL2\K_K_S</GameDir>
+    <GameDir Condition="'$(GameDir)' == ''">D:\game\LL\LL2PURE\K_K_S</GameDir>
     <ManagedDir>$(GameDir)\CharaStudio_Data\Managed</ManagedDir>
     <CoreDir>$(GameDir)\BepInEx\core</CoreDir>
     <PluginDir>$(GameDir)\BepInEx\plugins</PluginDir>

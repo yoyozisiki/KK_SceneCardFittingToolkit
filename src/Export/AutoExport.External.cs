@@ -41,29 +41,35 @@ namespace KKPEHeightLock
         private static float _lastExternalTick = -10f;
         private static float _nextResumeTry;
         private static bool _statusInit;
-        private static bool _restartRequested;
-        private static bool _externalStopped;
-        private static string _externalStopReason = "";
-        private static string _outputRoot = "";
-        private static string _segRoot = "";
 
-        internal static void ResetExternal()
+        private static bool RestartRequested
         {
-            _restartRequested = false;
-            _externalStopped = false;
-            _externalStopReason = "";
+            get { return _s.RestartRequested; }
+            set { _s.RestartRequested = value; }
+        }
+
+        private static string OutputRoot
+        {
+            get { return _s.OutputRoot; }
+            set { _s.OutputRoot = value ?? ""; }
+        }
+
+        private static string SegRootPath
+        {
+            get { return _s.SegRoot; }
+            set { _s.SegRoot = value ?? ""; }
         }
 
         internal static void SetOutputRoots(string root, string segRoot)
         {
-            _outputRoot = root ?? "";
-            _segRoot = segRoot ?? "";
+            OutputRoot = root;
+            SegRootPath = segRoot;
         }
 
         /// <summary>本轮是否在卡间提前收尾（不合并、不删分段，等 Python 重启续导）。</summary>
         internal static bool StoppedForResume
         {
-            get { return _externalStopped; }
+            get { return _s.ExternalStopped; }
         }
 
         // ============================================================ 拉起 Python
@@ -246,9 +252,9 @@ namespace KKPEHeightLock
                 if (action == "memory_low")
                 {
                     // 只置标志：当前这张照常录完，卡间才停手
-                    if (Running && !PreviewMode && !_restartRequested)
+                    if (Running && !PreviewMode && !RestartRequested)
                     {
-                        _restartRequested = true;
+                        RestartRequested = true;
                         Log("[监控] 收到内存不足标志：当前卡片录完后停在卡间，交给 Python 重启续导");
                         WriteStatus("running", "restart_pending");
                     }
@@ -278,18 +284,18 @@ namespace KKPEHeightLock
         /// <summary>卡与卡之间问一次：Python 是否已经报过内存不足。</summary>
         internal static bool ConsumeRestartFlag()
         {
-            if (!_restartRequested) return false;
-            _restartRequested = false;
+            if (!RestartRequested) return false;
+            RestartRequested = false;
             return true;
         }
 
         /// <summary>停在卡间：状态写 stopped，不合并、不删分段。</summary>
         internal static void OnStoppedBetweenCards(string reason)
         {
-            _externalStopped = true;
-            _externalStopReason = reason ?? "";
+            _s.ExternalStopped = true;
+            _s.ExternalStopReason = reason ?? "";
             SetPhase("内存不足：已停在两张卡之间，等待重启后续导");
-            WriteStatus("stopped", _externalStopReason);
+            WriteStatus("stopped", _s.ExternalStopReason);
         }
 
         private static bool StartFromSnapshot(string path)
@@ -363,7 +369,7 @@ namespace KKPEHeightLock
             try
             {
                 int seq = ++_statusSeq;
-                bool restart = _restartRequested || (_externalStopped && _externalStopReason == "memory");
+                bool restart = RestartRequested || (_s.ExternalStopped && _s.ExternalStopReason == "memory");
                 var sb = new StringBuilder();
                 sb.Append("{\"protocol\":").Append(Protocol)
                   .Append(",\"seq\":").Append(seq)
@@ -377,8 +383,8 @@ namespace KKPEHeightLock
                   .Append(",\"completed\":").Append(Segments.Count)
                   .Append(",\"failed\":").Append(Failures.Count)
                   .Append(",\"scene\":\"").Append(Escape(CurrentSceneName ?? "")).Append('"')
-                  .Append(",\"outputRoot\":\"").Append(Escape(_outputRoot)).Append('"')
-                  .Append(",\"segRoot\":\"").Append(Escape(_segRoot)).Append('"')
+                  .Append(",\"outputRoot\":\"").Append(Escape(_s.OutputRoot)).Append('"')
+                  .Append(",\"segRoot\":\"").Append(Escape(_s.SegRoot)).Append('"')
                   .Append(",\"restart\":").Append(restart ? 1 : 0)
                   .Append(",\"running\":").Append(Running ? 1 : 0)
                   .Append(",\"paused\":").Append(Paused ? 1 : 0)

@@ -56,7 +56,7 @@ if (Test-Path $src) {
 }
 
 $targets = @(
-    @{ Name = '游戏目录'; Path = 'D:\game\LL\LL2\K_K_S\BepInEx\plugins\kk_scenecardfittingtoolkit.dll' },
+    @{ Name = '游戏目录'; Path = 'D:\game\LL\LL2PURE\K_K_S\BepInEx\plugins\kk_scenecardfittingtoolkit.dll' },
     @{ Name = 'output  '; Path = (Join-Path $root 'output\BepInEx\plugins\kk_scenecardfittingtoolkit.dll') }
 )
 

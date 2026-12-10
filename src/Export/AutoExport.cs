@@ -18,29 +18,49 @@ namespace KKPEHeightLock
     public static partial class AutoExport
     {
         // ================================================================ 状态
-        public static bool Running { get; private set; }
-        public static bool CancelRequested { get; private set; }
+        // 存储体在 ExportSession（每次导出换一个），这里只是一层转发：界面读的属性名不变。
+        public static bool Running
+        {
+            get { return _s.Running; }
+            private set { _s.Running = value; }
+        }
+
+        public static bool CancelRequested
+        {
+            get { return _s.CancelRequested; }
+            private set { _s.CancelRequested = value; }
+        }
 
         /// <summary>当前是预览（只替换不录制），UI 用它改文案。</summary>
-        public static bool PreviewMode { get; private set; }
+        public static bool PreviewMode
+        {
+            get { return _s.PreviewMode; }
+            private set { _s.PreviewMode = value; }
+        }
 
         /// <summary>
         /// 暂停中（ESC 切换）：整条流水线停在原地等，随时可继续。
         /// 正在录的那张卡会被放弃重录（ffmpeg 管道接不回去），已录好的片段全部保留。
         /// </summary>
-        public static bool Paused { get; private set; }
+        public static bool Paused
+        {
+            get { return _s.Paused; }
+            private set { _s.Paused = value; }
+        }
 
         /// <summary>本轮录制是被「暂停」打断的（区别于出错/用户停止）。</summary>
-        private static bool _pauseInterrupt;
-
-        private static bool _suppressGui;
+        internal static bool PauseInterrupt
+        {
+            get { return _s.PauseInterrupt; }
+            set { _s.PauseInterrupt = value; }
+        }
 
         /// <summary>
         /// 导出中是否隐藏本插件界面。
         /// ReShade 通路抓的是 present 之后的最终画面，IMGUI 会被录进视频，必须藏；
         /// 暂停时例外，否则连「停止」都点不到。
         /// </summary>
-        public static bool SuppressGui { get { return Running && _suppressGui && !Paused; } }
+        public static bool SuppressGui { get { return Running && _s.SuppressGui && !Paused; } }
 
         /// <summary>ESC：导出中暂停 / 继续。由插件的 Update 每帧调用。</summary>
         internal static void TickPauseKey()
@@ -62,7 +82,7 @@ namespace KKPEHeightLock
                 // 黑场先撤掉：暂停时用户要看画面
                 FadeOverlay.Set(0f);
                 // 正在录就把这张卡标记成「半成品」，CaptureFrames 见到标记会收尾
-                if (VeCtl.IsRecording) _pauseInterrupt = true;
+                if (VeCtl.IsRecording) PauseInterrupt = true;
                 SetPhase("已暂停：按 ESC 继续");
                 Log("==== 已暂停：按 ESC 继续（正在录的这张卡会重录）====");
                 WriteStatus("paused");
@@ -85,7 +105,11 @@ namespace KKPEHeightLock
         /// 加载场景期间按住时间轴：场景一加载完 Timeline 会自动开播，等加载协程返回再
         /// Seek(0) 会把骨骼整段拉回去、动态骨骼惯性炸开，所以一看到播放就暂停。
         /// </summary>
-        internal static bool HoldTimeline;
+        internal static bool HoldTimeline
+        {
+            get { return _s.HoldTimeline; }
+            set { _s.HoldTimeline = value; }
+        }
 
         /// <summary>加载场景期间每帧调用：时间轴一动就按住。</summary>
         internal static void TickTimelineHold()
@@ -129,7 +153,7 @@ namespace KKPEHeightLock
         /// 等相机停下来再录。场景载入后 Studio（和各种相机插件）还要摆一会儿镜头，
         /// 这期间开录就会录到「相机还在路上」的画面。最多等 maxWait 秒。
         /// </summary>
-        private static IEnumerator WaitCameraSettle(float maxWait)
+        internal static IEnumerator WaitCameraSettle(float maxWait)
         {
             float t0 = Time.realtimeSinceStartup;
             Vector3 last = Vector3.zero;
@@ -229,8 +253,7 @@ namespace KKPEHeightLock
                 Log("没有勾选任何场景卡");
                 return false;
             }
-            _host = host;
-            if (_host == null)
+            if (host == null)
             {
                 Log("拿不到 MonoBehaviour，无法启动协程");
                 return false;
@@ -240,25 +263,17 @@ namespace KKPEHeightLock
                 Log("VideoExport 还没就绪（没装或没初始化完），无法导出");
                 return false;
             }
-            CancelRequested = false;
-            Paused = false;
-            _pauseInterrupt = false;
-            PreviewMode = false;
-            Running = true;
-            ResetExternal();
+
+            // 状态整份换新：上一轮的暂停标记 / 错误清单 / 日志一律不带过来
+            _s = BeginSession(host);
+            TotalCount = opts.Scenes.Count;
+            _s.SuppressGui = opts.RealtimeFx;
             WriteQueue(opts.Scenes);
             StartWatch();          // 插件自己拉起 Python，导出结束 Python 自行退出
-            _suppressGui = opts.RealtimeFx;
             // 走 ReShade 通路时截的是最终画面，必须先把整屏清干净
             if (opts.RealtimeFx) CinemaMode.Enter();
-            Segments.Clear();
-            Failures.Clear();
-            MergedOutput = null;
-            CurrentIndex = 0;
-            TotalCount = opts.Scenes.Count;
-            Progress = 0f;
-            lock (_logLock) _log.Clear();
-            _host.StartCoroutine(RunBatch(opts));
+            Running = true;
+            host.StartCoroutine(RunBatch(opts));
             WriteStatus("running");
             return true;
         }
@@ -274,7 +289,7 @@ namespace KKPEHeightLock
             CancelRequested = true;
             Paused = false;    // 从暂停里点停止也要能继续往下走，否则会卡在等待循环
             // 正在录就把这张卡标记成「半成品」，CaptureFrames 见到标记会收尾退出
-            try { if (VeCtl.IsRecording) _pauseInterrupt = true; }
+            try { if (VeCtl.IsRecording) PauseInterrupt = true; }
             catch (Exception) { }
             Log("已请求停止：立刻中断当前流程（正在录的这张丢弃，已录好的片段会保留并合并）");
         }
@@ -290,27 +305,19 @@ namespace KKPEHeightLock
                 Log("没有勾选任何场景卡");
                 return false;
             }
-            _host = host;
-            if (_host == null)
+            if (host == null)
             {
                 Log("拿不到 MonoBehaviour，无法启动协程");
                 return false;
             }
             opts.PreviewOnly = true;
-            CancelRequested = false;
-            Paused = false;
-            _pauseInterrupt = false;
-            PreviewMode = true;
-            Running = true;
-            _suppressGui = false;      // 预览绝不隐藏界面
-            Segments.Clear();
-            Failures.Clear();
-            MergedOutput = null;
+            _s = BeginSession(host);
+            _s.PreviewMode = true;
+            _s.SuppressGui = false;     // 预览绝不隐藏界面
             CurrentIndex = 1;
             TotalCount = 1;
-            Progress = 0f;
-            lock (_logLock) _log.Clear();
-            _host.StartCoroutine(RunPreview(opts));
+            Running = true;
+            host.StartCoroutine(RunPreview(opts));
             return true;
         }
 
@@ -438,7 +445,7 @@ namespace KKPEHeightLock
                 Log($"---- [{i + 1}/{o.Scenes.Count}] {CurrentSceneName} ----");
                 WriteStatus("running");
 
-                _pauseInterrupt = false;
+                PauseInterrupt = false;
                 int attempt = 0;
                 string outPath = null;
                 IEnumerator one = ExportOne(o, scene, segRoot, i + 1, attempt,
@@ -459,15 +466,15 @@ namespace KKPEHeightLock
                         break;
                     }
                     if (!moved) break;
-                    if (cur is IEnumerator) { yield return _host.StartCoroutine((IEnumerator)cur); }
+                    if (cur is IEnumerator) { yield return Host.StartCoroutine((IEnumerator)cur); }
                     else yield return cur;
                 }
 
                 // 被暂停打断：这张卡只录了半截，继续后换新目录重录。旧目录不删，
                 // VideoExport 收尾还要用。
-                if (_pauseInterrupt)
+                if (PauseInterrupt)
                 {
-                    _pauseInterrupt = false;
+                    PauseInterrupt = false;
                     attempt++;
                     Log("[暂停] 这张卡没录完，继续后用新目录重录（第 " + (attempt + 1) + " 次尝试）");
                     HoldTimeline = false;
@@ -588,15 +595,11 @@ namespace KKPEHeightLock
             bool preview = PreviewMode;
             string state = "done";
             string reason = "";
-            if (_externalStopped) { state = "stopped"; reason = _externalStopReason; }
+            if (_s.ExternalStopped) { state = "stopped"; reason = _s.ExternalStopReason; }
             else if (CancelRequested) { state = "stopped"; reason = "cancel"; }
 
-            Running = false;
-            PreviewMode = false;
-            CancelRequested = false;
-            Paused = false;
-            _pauseInterrupt = false;
-            _suppressGui = false;
+            // 只清「在跑」的标志，结果（Segments / Failures / MergedOutput）留给界面显示
+            _s.ClearRunState();
             FadeOverlay.Set(0f);             // 别把黑场留在画面上
             CinemaMode.Exit();          // 把静音的 GUI / Canvas / 窗口全部还原
             Progress = 1f;

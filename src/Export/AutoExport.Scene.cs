@@ -119,7 +119,7 @@ namespace KKPEHeightLock
             catch (Exception) { }
             return true;
         }
-        private static IEnumerator ReplaceFemale(ExportOptions o, HashSet<int> revealed)
+        internal static IEnumerator ReplaceFemale(ExportOptions o, HashSet<int> revealed)
         {
             // 必须在换人之前：KKPE 开着「Enable New Dynamic Bones」时，角色重建后的新动骨
             // 会被自动加进碰撞体影响列表 → 饰品头发被吸走。
@@ -577,7 +577,7 @@ namespace KKPEHeightLock
         /// 顺序有讲究：SetCoordinateInfo 会把 shapeValueBody 冲回套装默认值，所以先存身材快照、
         /// 设完服装再按快照写回。部件状态在一个循环里批量设，避免每设一次重建一遍网格。
         /// </summary>
-        private static IEnumerator ApplyClothes(ExportOptions o)
+        internal static IEnumerator ApplyClothes(ExportOptions o)
         {
             bool wantOutfit = o.Outfit >= 0 || o.Outfit == -2;   // -2 = 随机
             bool wantParts = false;

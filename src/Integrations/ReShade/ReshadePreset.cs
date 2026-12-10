@@ -50,7 +50,7 @@ namespace KKPEHeightLock
         {
             try
             {
-                string path = ResolvePresetPath();
+                string path = ResolveReshadePresetPath();
                 if (!File.Exists(path))
                 {
                     AutoExport.Log("[ReShade] 没找到预设文件：" + path

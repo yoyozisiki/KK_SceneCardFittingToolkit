@@ -15,7 +15,7 @@ namespace KKPEHeightLock
         /// 录制过程中不碰时间轴（唯一例外是短卡循环回绕）—— 每帧 Seek 会把骨骼摆到绝对
         /// 位置，动态骨骼惯性归零，表现就是头发炸开。头尾淡入淡出只盖黑场，时间轴照常走。
         /// </summary>
-        private static IEnumerator CaptureFrames(ExportOptions o, float tlSec, bool loop,
+        internal static IEnumerator CaptureFrames(ExportOptions o, float tlSec, bool loop,
                                                  int totalFrames, int fadeFrames, bool rtFade)
         {
             int fps = Mathf.Max(1, o.Fps);
@@ -50,7 +50,7 @@ namespace KKPEHeightLock
                     // 暂停：立刻收尾。ffmpeg 管道接不回去，上层会把这段半成品丢掉重录
                     if (Paused)
                     {
-                        _pauseInterrupt = true;
+                        PauseInterrupt = true;
                         Log($"暂停在 {i}/{totalFrames} 帧，这张卡将重录");
                         break;
                     }
@@ -90,7 +90,7 @@ namespace KKPEHeightLock
                 FadeOverlay.Set(0f);
                 // 被打断时把 VideoExport 也停掉：它那边的 ffmpeg 管道必须收尾，
                 // 不然下一张卡开录会抢同一个输出目录。
-                if (_pauseInterrupt)
+                if (PauseInterrupt)
                 {
                     try { VeCtl.Stop(); } catch (Exception) { }
                 }
@@ -106,7 +106,7 @@ namespace KKPEHeightLock
         }
 
         /// <summary>删掉本段落的中间帧目录（VideoExport 写在 &lt;片段&gt;/frames 下）。</summary>
-        private static void CleanupFrames(string segDir)
+        internal static void CleanupFrames(string segDir)
         {
             try
             {

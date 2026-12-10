@@ -15,6 +15,82 @@
 
 ## 未发布（当前源码，版本号不变）
 
+### 架构：第三方集成层 + 单卡阶段链 + 导出会话（纯重构，行为不变）
+
+**1. 新增 `src/Integrations/`：所有反射访问第三方插件的代码集中到一处**
+
+| 位置 | 内容 |
+|---|---|
+| `Integrations/VideoExport/VideoExportAdapter.cs` | `VeCtl`（原 `Export/`，只移动） |
+| `Integrations/MaterialEditor/MaterialEditorBridge.cs` | 原 `SkinMaterialCache` 里的嵌套类 `Me` + `MatSnap`/`TexSnap` + shader 报告状态 |
+| `Integrations/ReShade/ReshadePreset.cs` | 原 `Export/`，只移动 |
+| `Integrations/KKPE/ColliderBindingFix.cs` | 原 `Game/`，只移动 |
+| `Integrations/PluginProbe.cs` | **新增**：启动时验 VideoExport 关键字段/方法、MaterialEditor 控制器与 CopyEdits、Timeline、KKPE、ReShade，缺谁打一行日志说明影响哪块功能 |
+
+第三方插件改私有字段名时，要改的只有这一个目录，不会散到业务流程里。
+`SkinMaterialCache` 727 → 446 行，只剩「提取 / 存读 / 挑材质」。
+
+**2. `ExportSession`：一轮导出的状态整份换新**
+
+`Running / CancelRequested / PreviewMode / Paused / PauseInterrupt / SuppressGui / HoldTimeline`、
+进度、`Segments / Failures / MergedOutput`、日志环形缓冲、Python 通道标志，原来都是 `AutoExport`
+上的 `static` 字段，跨批次靠 `Finish()` 逐个手工清零（漏一个就带病进下一轮）。
+现在统一放进 `ExportSession`，`Start` 时 `new ExportSession()` 换掉；`AutoExport` 只留转发属性，界面读取方式不变。
+
+**3. 单卡流程阶段化（`ICardStage`）**
+
+`ExportOne`（592 行协程）拆成 15 行调度 + 9 个阶段：
+
+| 阶段 | 内容 |
+|---|---|
+| `LoadCardStage` | 暂停门 → 按住时间轴 → 加载场景 → 等 SceneLoad → 相机停稳 |
+| `ReplaceCharactersStage` | 角色灯封顶 → 读显示对象 → 按性别换人 |
+| `ClothesStage` | 套装 + 部件三态 |
+| `PoseStage` | 时间轴姿态 → 关 KKPE 自动吸附新动骨 |
+| `SceneCleanupStage` | 去球 / 去码 / 去遮挡 / 再压灯 / ShadowPower / male 半透明 |
+| `SkinStage` | 全局皮肤（写→补写→收尾补写）+ 物理稳定；预览在此结束 |
+| `TimingStage` | 算时长 → 配 VideoExport → 开录前暂停门 |
+| `CaptureStage` | 清场 → 压黑场 → Record → 逐帧驱时间轴 → 还原 GUI |
+| `FinalizeStage` | 等编码收尾 → 定稿确认 → 改名 → 清中间帧 |
+
+加一个准备步骤 = 新增一个阶段类挂进 `CardPipeline.Stages`，主流程不动。
+**校验**：拆分前后 `yield return` 30 处、`yield break` 12 处，数量一致；按出现顺序逐条比对
+方法调用 / 阶段文案 / 日志文案，除「建片段目录失败」的日志挪进 `CardContext.PrepareSegDir`
+与两处插值变量改名外，序列完全一致。
+
+**4. 合并两个只有一两个方法的 UI partial**
+
+`OpenSubdirPicker` / `RefreshSubdirList`（原 `ConfigPanel.Replace.cs`，30 行）归入
+`ConfigPanel.Pickers.cs`；`FitPath`（原 `ConfigPanel.Util.cs`，26 行）归入 `ConfigPanel.Window.cs`。
+`FadeOverlay`（33 行）、`ClothesPartSettings`（43 行）、`ScenePlayerModule.Fss`（56 行）
+经评估保留独立：职责或依赖方向与相邻模块不同。
+
+**5. 编译链路修复**
+
+- `KK_SceneCardFittingToolkit.csproj` 的 `GameDir` 与 `build.ps1` 的校验路径仍指向已废弃的
+  `D:\game\LL\LL2\K_K_S` → 改为 `D:\game\LL\LL2PURE\K_K_S`（否则引用不到游戏 DLL、部署不到真实目录）。
+- `ReshadePreset.Inspect` 调用的 `ResolvePresetPath()` 与实际声明 `ResolveReshadePresetPath()`
+  不一致（上一轮拆文件时改名漏改），此前无法编译，已修。
+
+**验证**：`build.ps1` 编译 0 error / 3 warning（3 条为 `VRGIN_OpenXR`、`KKS_CharaStudioVR`
+针对 net46.2/net47.2 而本工程按游戏原样 target net46，历史既有），游戏目录与 `output/` 两处 dll 哈希一致。
+游戏内仍需回归一次：单卡帧数、暂停重录（`_r2` 目录）、跨进程续导。
+
+---
+
+## 未发布（上一轮：SceneTools 拆分）
+
+### 重构：`SceneTools` 按对象类型拆成 partial（纯搬运，行为不变）
+
+`Game/SceneTools.cs`（1000 行）按职责拆成 4 个文件，公共 API 与调用点全部不变：
+
+- `SceneTools.Item.cs`：去无用球体 / 去遮挡物（胶囊道具 + Text Plugin 文字）
+- `SceneTools.Material.cs`：去码 / KKUSS 过曝抑制 / male 半透明（含 shader/贴图/性器判定）
+- `SceneTools.Light.cs`：角色灯（CameraLightCtrl）亮度封顶
+- `SceneTools.cs`：只保留 `public static partial class SceneTools` 声明
+
+校验：拆分前后**非空行序列逐行一致**，29 个方法签名无增减；`SceneTools.*` 的 19 处外部调用无需改动。
+
 ### 移除：内存诊断与自测代码
 
 内存诊断、材质嗅探、堆上限、自测（`AutoExport.Diag.cs` / `MaterialSpy.cs` / `UndoTrim.cs` /
