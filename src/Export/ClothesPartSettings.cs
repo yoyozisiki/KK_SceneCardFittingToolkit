@@ -18,12 +18,12 @@ namespace KKPEHeightLock
         {
             get
             {
-                string cfg = KKPEHeightLockPlugin.ExportClothesParts.Value ?? "";
-                int n = AutoExport.ClothesKindNames.Length;
+                string cfg = Cfg.ExportClothesParts.Value ?? "";
+                int n = ClothesCatalog.Names.Length;
                 if (_values == null || _values.Length != n || !string.Equals(_loaded, cfg, StringComparison.Ordinal))
                 {
                     _loaded = cfg;
-                    _values = AutoExport.ParseClothesParts(cfg, n);
+                    _values = ClothesCatalog.ParseClothesParts(cfg, n);
                 }
                 return _values;
             }
@@ -35,9 +35,9 @@ namespace KKPEHeightLock
             var arr = Values;
             if (slot < 0 || slot >= arr.Length) return;
             arr[slot] = value;
-            string text = AutoExport.FormatClothesParts(arr);
+            string text = ClothesCatalog.FormatClothesParts(arr);
             _loaded = text;
-            KKPEHeightLockPlugin.ExportClothesParts.Value = text;
+            Cfg.ExportClothesParts.Value = text;
         }
     }
 }

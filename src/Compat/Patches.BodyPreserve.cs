@@ -79,8 +79,8 @@ namespace KKPEHeightLock
         {
             try
             {
-                if (!KKPEHeightLockPlugin.Enabled.Value) return;
-                var mode = KKPEHeightLockPlugin.LockMode.Value;
+                if (!Cfg.Enabled.Value) return;
+                var mode = Cfg.LockMode.Value;
 
                 // 防御:清空上一次可能残留的状态(若上次 ChangeChara 中途异常,Postfix 未清)
                 _savedShapeValues = null;
@@ -88,11 +88,11 @@ namespace KKPEHeightLock
                 _savedCoordinateBytes = null;
 
                 // 姿势保留(独立于身材模式)
-                if (KKPEHeightLockPlugin.PreservePoseOnReplace.Value)
+                if (Cfg.PreservePoseOnReplace.Value)
                     SavePose(__instance);
 
                 // 服装保留(独立于身材模式)
-                if (KKPEHeightLockPlugin.PreserveClothesOnReplace.Value)
+                if (Cfg.PreserveClothesOnReplace.Value)
                     SaveCoordinate(__instance);
 
                 if (mode == BodyLockMode.HeightOnly) return;
@@ -172,15 +172,15 @@ namespace KKPEHeightLock
         {
             try
             {
-                if (!KKPEHeightLockPlugin.Enabled.Value) return;
-                var mode = KKPEHeightLockPlugin.LockMode.Value;
+                if (!Cfg.Enabled.Value) return;
+                var mode = Cfg.LockMode.Value;
 
                 // 恢复服装(独立于身材模式,替换后立即恢复)
-                if (KKPEHeightLockPlugin.PreserveClothesOnReplace.Value && _savedCoordinateBytes != null)
+                if (Cfg.PreserveClothesOnReplace.Value && _savedCoordinateBytes != null)
                     RestoreCoordinate(__instance);
 
                 // 恢复姿势:骨架刚重建,延迟几帧再写回
-                if (KKPEHeightLockPlugin.PreservePoseOnReplace.Value && _savedPose != null)
+                if (Cfg.PreservePoseOnReplace.Value && _savedPose != null)
                 {
                     var pose = _savedPose;
                     _savedPose = null;

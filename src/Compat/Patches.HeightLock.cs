@@ -18,7 +18,7 @@ namespace KKPEHeightLock
     [HarmonyPatch(typeof(BonesEditor), "ApplyBoneManualCorrection")]
     public static class HeightLockPatches
     {
-        private static string BoneName => KKPEHeightLockPlugin.BoneName.Value;
+        private static string BoneName => Cfg.BoneName.Value;
 
         // 反射缓存
         private static FieldInfo _targetField;
@@ -39,15 +39,6 @@ namespace KKPEHeightLock
         // 每个角色的锁定基准缩放(首次 = 角色加载/首次见到时的值;用户在 KKPE 手动调整后同步)
         private static readonly System.Collections.Generic.Dictionary<Studio.OCIChar, Vector3> _lockedScales =
             new System.Collections.Generic.Dictionary<Studio.OCIChar, Vector3>();
-
-        /// <summary>缓存里还留着多少个 OCIChar（诊断用）。</summary>
-        internal static int CacheCount { get { return _boneCache.Count; } }
-
-        /// <summary>把所有按角色缓存的引用全清掉（诊断用）。</summary>
-        internal static void ClearCaches()
-        {
-            try { _boneCache.Clear(); _lockedScales.Clear(); } catch (Exception) { }
-        }
 
         private static void EnsureReflection()
         {
@@ -115,8 +106,8 @@ namespace KKPEHeightLock
             if (_disabled) return;
             try
             {
-                if (!KKPEHeightLockPlugin.Enabled.Value) return;
-                if (KKPEHeightLockPlugin.LockMode.Value != BodyLockMode.HeightOnly) return;
+                if (!Cfg.Enabled.Value) return;
+                if (Cfg.LockMode.Value != BodyLockMode.HeightOnly) return;
                 EnsureReflection();
                 if (__instance == null || _targetField == null || _setBoneScaleMethod == null) return;
 

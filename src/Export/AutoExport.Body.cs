@@ -376,7 +376,7 @@ namespace KKPEHeightLock
                 if (!IsFemale(oci)) return;
                 try
                 {
-                    string boneName = KKPEHeightLockPlugin.BoneName.Value;
+                    string boneName = Cfg.BoneName.Value;
                     var bone = FindBone(oci.charInfo.transform, boneName);
                     if (bone == null) { Log("找不到身高骨骼 " + boneName); return; }
                     var e = EntryOrNull(oci) ?? EntryOf(oci);
@@ -426,13 +426,6 @@ namespace KKPEHeightLock
                 catch (Exception ex) { Log("锁定乳量骨骼失败：" + ex.Message); }
             }
 
-            internal static int HeightCount { get { return _heights.Count; } }
-
-            internal static void ClearAll()
-            {
-                try { _heights.Clear(); } catch (Exception) { }
-            }
-
             private static HeightEntry EntryOrNull(Studio.OCIChar oci)
             {
                 for (int i = 0; i < _heights.Count; i++)
@@ -469,7 +462,7 @@ namespace KKPEHeightLock
                     if (e.bone == null)
                     {
                         if (e.oci.charInfo == null) { _heights.RemoveAt(i); continue; }
-                        e.bone = FindBone(e.oci.charInfo.transform, KKPEHeightLockPlugin.BoneName.Value);
+                        e.bone = FindBone(e.oci.charInfo.transform, Cfg.BoneName.Value);
                         if (e.bone == null) continue;
                     }
                     e.bone.localScale = e.scale;

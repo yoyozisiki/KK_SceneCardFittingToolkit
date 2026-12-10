@@ -45,9 +45,9 @@ namespace KKPEHeightLock
         {
             switch (mode)
             {
-                case 0: return ListSubdirsOf(KKPEHeightLockPlugin.SceneDir.Value, path);
-                case 1: return ListSubdirsOf(string.IsNullOrEmpty(KKPEHeightLockPlugin.RandomFemaleDir.Value) ? "UserData/chara/female" : KKPEHeightLockPlugin.RandomFemaleDir.Value, path);
-                case 2: return ListSubdirsOf(string.IsNullOrEmpty(KKPEHeightLockPlugin.RandomMaleDir.Value) ? "UserData/chara/male" : KKPEHeightLockPlugin.RandomMaleDir.Value, path);
+                case 0: return ListSubdirsOf(Cfg.SceneDir.Value, path);
+                case 1: return ListSubdirsOf(string.IsNullOrEmpty(Cfg.RandomFemaleDir.Value) ? "UserData/chara/female" : Cfg.RandomFemaleDir.Value, path);
+                case 2: return ListSubdirsOf(string.IsNullOrEmpty(Cfg.RandomMaleDir.Value) ? "UserData/chara/male" : Cfg.RandomMaleDir.Value, path);
                 default: return new System.Collections.Generic.List<string>();
             }
         }
@@ -99,8 +99,8 @@ namespace KKPEHeightLock
                     if (!male && sex == 0) continue;
 
                     string dir = sex == 1
-                        ? (string.IsNullOrEmpty(KKPEHeightLockPlugin.RandomFemaleDir.Value) ? "UserData/chara/female" : KKPEHeightLockPlugin.RandomFemaleDir.Value)
-                        : (string.IsNullOrEmpty(KKPEHeightLockPlugin.RandomMaleDir.Value) ? "UserData/chara/male" : KKPEHeightLockPlugin.RandomMaleDir.Value);
+                        ? (string.IsNullOrEmpty(Cfg.RandomFemaleDir.Value) ? "UserData/chara/female" : Cfg.RandomFemaleDir.Value)
+                        : (string.IsNullOrEmpty(Cfg.RandomMaleDir.Value) ? "UserData/chara/male" : Cfg.RandomMaleDir.Value);
                     // 应用随机目录子目录
                     string rndSub = sex == 1 ? _rndFemaleSubdir : _rndMaleSubdir;
                     if (!string.IsNullOrEmpty(rndSub))
@@ -110,14 +110,14 @@ namespace KKPEHeightLock
 
                     // 保留身高
                     float origHeight = 0f;
-                    if (KKPEHeightLockPlugin.RetainHeightOnRandom.Value)
+                    if (Cfg.RetainHeightOnRandom.Value)
                     {
                         try { origHeight = oci.charInfo.chaFile.custom.body.shapeValueBody[0]; } catch (Exception) { }
                     }
 
                     oci.ChangeChara(card);
 
-                    if (KKPEHeightLockPlugin.RetainHeightOnRandom.Value && origHeight > 0f)
+                    if (Cfg.RetainHeightOnRandom.Value && origHeight > 0f)
                     {
                         try { oci.charInfo.chaFile.custom.body.shapeValueBody[0] = origHeight; } catch (Exception) { }
                     }

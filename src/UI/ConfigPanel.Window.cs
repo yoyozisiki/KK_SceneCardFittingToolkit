@@ -25,7 +25,8 @@ public static partial class ConfigPanel
             ThumbCache.Tick(3);
 
             // 整体缩放(VR 用):矩阵缩放后,所有控件/文字等比放大
-            float scale = Mathf.Max(0.5f, KKPEHeightLockPlugin.UIScale.Value);            var oldMatrix = GUI.matrix;
+            float scale = Mathf.Max(0.5f, Cfg.UIScale.Value);
+            var oldMatrix = GUI.matrix;
             if (scale != 1f)
                 GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
 
@@ -240,7 +241,7 @@ public static partial class ConfigPanel
             if (GUILayout.Button(L10n.T("随机服装"), GUILayout.Width(140), GUILayout.Height(30)))
             {
                 if (editChara != null && editChara.charInfo != null)
-                    AutoExport.RandomOutfit(editChara.charInfo);
+                    OutfitCatalog.RandomOutfit(editChara.charInfo);
             }
             GUILayout.Label(L10n.T("从角色自己有的套装里随机一套"), new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Italic }, GUILayout.ExpandWidth(true));
             GUILayout.EndHorizontal();
@@ -261,22 +262,22 @@ public static partial class ConfigPanel
 
             // --- 场景替换设置 ---
             DrawSectionBox(L10n.T("场景替换角色"), new Color(0.15f, 0.50f, 0.45f, 0.8f), new Color(0.30f, 0.75f, 0.60f, 0.95f));
-            KKPEHeightLockPlugin.AutoReplaceOnLoad.Value = GUILayout.Toggle(KKPEHeightLockPlugin.AutoReplaceOnLoad.Value, L10n.T("加载场景后自动替换"));
-            KKPEHeightLockPlugin.ReplaceFemaleOnLoad.Value = GUILayout.Toggle(KKPEHeightLockPlugin.ReplaceFemaleOnLoad.Value, L10n.T("替换女角色"));
-            KKPEHeightLockPlugin.ReplaceMaleOnLoad.Value = GUILayout.Toggle(KKPEHeightLockPlugin.ReplaceMaleOnLoad.Value, L10n.T("替换男角色"));
-            KKPEHeightLockPlugin.PreservePoseOnReplace.Value = GUILayout.Toggle(KKPEHeightLockPlugin.PreservePoseOnReplace.Value, L10n.T("替换后保留原姿势"));
-            KKPEHeightLockPlugin.PreserveClothesOnReplace.Value = GUILayout.Toggle(KKPEHeightLockPlugin.PreserveClothesOnReplace.Value, L10n.T("替换后保留原服装"));
+            Cfg.AutoReplaceOnLoad.Value = GUILayout.Toggle(Cfg.AutoReplaceOnLoad.Value, L10n.T("加载场景后自动替换"));
+            Cfg.ReplaceFemaleOnLoad.Value = GUILayout.Toggle(Cfg.ReplaceFemaleOnLoad.Value, L10n.T("替换女角色"));
+            Cfg.ReplaceMaleOnLoad.Value = GUILayout.Toggle(Cfg.ReplaceMaleOnLoad.Value, L10n.T("替换男角色"));
+            Cfg.PreservePoseOnReplace.Value = GUILayout.Toggle(Cfg.PreservePoseOnReplace.Value, L10n.T("替换后保留原姿势"));
+            Cfg.PreserveClothesOnReplace.Value = GUILayout.Toggle(Cfg.PreserveClothesOnReplace.Value, L10n.T("替换后保留原服装"));
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("女角色卡"), GUILayout.Width(60), GUILayout.ExpandWidth(false));
-            GUILayout.Label(FitPath(KKPEHeightLockPlugin.FemaleCardPath.Value), GUI.skin.textField, GUILayout.ExpandWidth(true));
+            GUILayout.Label(FitPath(Cfg.FemaleCardPath.Value), GUI.skin.textField, GUILayout.ExpandWidth(true));
             if (GUILayout.Button(L10n.T("选择"), GUILayout.Width(60), GUILayout.ExpandWidth(false)))
                 PickCard(true);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("男角色卡"), GUILayout.Width(60), GUILayout.ExpandWidth(false));
-            GUILayout.Label(FitPath(KKPEHeightLockPlugin.MaleCardPath.Value), GUI.skin.textField, GUILayout.ExpandWidth(true));
+            GUILayout.Label(FitPath(Cfg.MaleCardPath.Value), GUI.skin.textField, GUILayout.ExpandWidth(true));
             if (GUILayout.Button(L10n.T("选择"), GUILayout.Width(60), GUILayout.ExpandWidth(false)))
                 PickCard(false);
             GUILayout.EndHorizontal();
@@ -292,16 +293,16 @@ public static partial class ConfigPanel
                 SceneTools.RemoveUselessSpheres();
             if (GUILayout.Button(L10n.T("一键去马赛克"), GUILayout.Height(36)))
                 SceneTools.DecensorScene();
-            KKPEHeightLockPlugin.AutoRemoveSpheres.Value = GUILayout.Toggle(KKPEHeightLockPlugin.AutoRemoveSpheres.Value, L10n.T("加载场景时自动去无用球体"));
-            KKPEHeightLockPlugin.AutoDecensor.Value = GUILayout.Toggle(KKPEHeightLockPlugin.AutoDecensor.Value, L10n.T("加载场景时自动去马赛克"));
+            Cfg.AutoRemoveSpheres.Value = GUILayout.Toggle(Cfg.AutoRemoveSpheres.Value, L10n.T("加载场景时自动去无用球体"));
+            Cfg.AutoDecensor.Value = GUILayout.Toggle(Cfg.AutoDecensor.Value, L10n.T("加载场景时自动去马赛克"));
 
             GUILayout.Space(8);
 
             // --- 身高/身材设置 ---
             DrawSectionBox(L10n.T("身高 / 身材锁定"), new Color(0.50f, 0.20f, 0.55f, 0.8f), new Color(0.75f, 0.40f, 0.80f, 0.95f));
-            KKPEHeightLockPlugin.Enabled.Value = GUILayout.Toggle(KKPEHeightLockPlugin.Enabled.Value, L10n.T("启用锁定"));
-            KKPEHeightLockPlugin.LockMode.Value = (BodyLockMode)GUILayout.SelectionGrid(
-                (int)KKPEHeightLockPlugin.LockMode.Value,
+            Cfg.Enabled.Value = GUILayout.Toggle(Cfg.Enabled.Value, L10n.T("启用锁定"));
+            Cfg.LockMode.Value = (BodyLockMode)GUILayout.SelectionGrid(
+                (int)Cfg.LockMode.Value,
                 new[] { L10n.T("仅身高骨骼"), L10n.T("仅体型滑块"), L10n.T("全部体型") },
                 3);
 
@@ -311,8 +312,8 @@ public static partial class ConfigPanel
             DrawSectionBox(L10n.T("界面缩放(VR)"), new Color(0.25f, 0.35f, 0.55f, 0.8f), new Color(0.45f, 0.60f, 0.85f, 0.95f));
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("缩放:"), GUILayout.Width(50));
-            KKPEHeightLockPlugin.UIScale.Value = GUILayout.HorizontalSlider(KKPEHeightLockPlugin.UIScale.Value, 0.5f, 2.5f);
-            GUILayout.Label($"{KKPEHeightLockPlugin.UIScale.Value:0.0}x", GUILayout.Width(40));
+            Cfg.UIScale.Value = GUILayout.HorizontalSlider(Cfg.UIScale.Value, 0.5f, 2.5f);
+            GUILayout.Label($"{Cfg.UIScale.Value:0.0}x", GUILayout.Width(40));
             GUILayout.EndHorizontal();
             GUILayout.Label(L10n.T("调整后界面立即生效"), new GUIStyle(GUI.skin.label) { fontSize = 10, fontStyle = FontStyle.Italic });
 
@@ -398,7 +399,7 @@ public static partial class ConfigPanel
             else if (e.type == EventType.MouseDrag && (_draggingWindow || _resizingWindow))
             {
                 if (GUIUtility.hotControl != WindowId) return;
-                float scale = Mathf.Max(0.5f, KKPEHeightLockPlugin.UIScale.Value);
+                float scale = Mathf.Max(0.5f, Cfg.UIScale.Value);
                 if (_draggingWindow)
                 {
                     // 绝对坐标移动:窗口左上 = 鼠标 - 按下时的偏移,完全跟手

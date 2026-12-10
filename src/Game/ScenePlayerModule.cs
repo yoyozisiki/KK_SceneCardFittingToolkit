@@ -33,7 +33,7 @@ namespace KKPEHeightLock
         /// 不跟随当前加载场景目录(否则子目录场景只有 1 张,无法推进)。</summary>
         private static string CurrentSceneDir()
         {
-            string baseDir = ResolvePath(KKPEHeightLockPlugin.SceneDir.Value);
+            string baseDir = ResolvePath(Cfg.SceneDir.Value);
             if (string.IsNullOrEmpty(_sceneSubdir)) return baseDir;
             return System.IO.Path.Combine(baseDir, _sceneSubdir);
         }

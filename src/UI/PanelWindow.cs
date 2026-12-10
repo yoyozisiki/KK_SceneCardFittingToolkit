@@ -151,13 +151,13 @@ namespace KKPEHeightLock
             float fieldX = x + 76f;
             float fieldW = Mathf.Max(80f, right - AccentW - PreviewW - DefW - 12f - fieldX);
 
-            string dir = PathFix.Read(KKPEHeightLockPlugin.ExportOutputDir.Value);
+            string dir = PathFix.Read(Cfg.ExportOutputDir.Value);
             string nd = GUI.TextField(new Rect(fieldX, y, fieldW, RowH), dir, _field);
-            if (nd != dir) KKPEHeightLockPlugin.ExportOutputDir.Value = PathFix.ToConfig(nd);
+            if (nd != dir) Cfg.ExportOutputDir.Value = PathFix.ToConfig(nd);
 
             if (GUI.Button(new Rect(right - AccentW - PreviewW - DefW - 8f, y, DefW, RowH),
                     L10n.T("默认"), _btn))
-                KKPEHeightLockPlugin.ExportOutputDir.Value = "";
+                Cfg.ExportOutputDir.Value = "";
 
             // 预览：走完替换流程但不录制、不隐藏界面，所以不需要 VideoExport 就绪
             bool busy = AutoExport.Running;
@@ -168,14 +168,14 @@ namespace KKPEHeightLock
                 StartPreview();
             GUI.enabled = old;
 
-            bool veReady = AutoExport.VeCtl.Ready;
+            bool veReady = VeCtl.Ready;
             GUI.enabled = !busy && veReady && SceneCatalog.CheckedCount > 0;
             if (GUI.Button(new Rect(right - AccentW, y, AccentW, RowH),
                     L10n.T("开始导出（") + SceneCatalog.CheckedCount + L10n.T(" 张）"), _btnAccent))
                 StartExport();
             GUI.enabled = old;
 
-            string outDir = PathFix.Read(KKPEHeightLockPlugin.ExportOutputDir.Value);
+            string outDir = PathFix.Read(Cfg.ExportOutputDir.Value);
             string hint = string.IsNullOrEmpty(outDir)
                 ? L10n.T("留空 = UserData/VideoExport/AutoExport")
                 : outDir;

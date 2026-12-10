@@ -45,7 +45,7 @@ namespace KKPEHeightLock
 
         public static void ReplaceAllCharacters()
         {
-            if (!KKPEHeightLockPlugin.Enabled.Value) return;
+            if (!Cfg.Enabled.Value) return;
             ReplaceCharacters(GetSceneCharacters());
         }
 
@@ -53,8 +53,8 @@ namespace KKPEHeightLock
         {
             try
             {
-                var femalePath = KKPEHeightLockPlugin.FemaleCardPath.Value;
-                var malePath = KKPEHeightLockPlugin.MaleCardPath.Value;
+                var femalePath = Cfg.FemaleCardPath.Value;
+                var malePath = Cfg.MaleCardPath.Value;
                 if (string.IsNullOrEmpty(femalePath) && string.IsNullOrEmpty(malePath))
                 {
                     KKPEHeightLockPlugin.Log.LogWarning("SceneReplacer: no card paths configured, nothing to replace");
@@ -72,9 +72,9 @@ namespace KKPEHeightLock
                         try
                         {
                             var sex = oci.sex;
-                            if (sex == 1 && !string.IsNullOrEmpty(femalePath) && KKPEHeightLockPlugin.ReplaceFemaleOnLoad.Value)
+                            if (sex == 1 && !string.IsNullOrEmpty(femalePath) && Cfg.ReplaceFemaleOnLoad.Value)
                                 path = femalePath;
-                            else if (sex == 0 && !string.IsNullOrEmpty(malePath) && KKPEHeightLockPlugin.ReplaceMaleOnLoad.Value)
+                            else if (sex == 0 && !string.IsNullOrEmpty(malePath) && Cfg.ReplaceMaleOnLoad.Value)
                                 path = malePath;
                         }
                         catch (Exception e)

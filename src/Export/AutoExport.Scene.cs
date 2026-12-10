@@ -550,116 +550,6 @@ namespace KKPEHeightLock
             }
         }
 
-        private static string[] _clothesKindNames;
-
-        /// <summary>
-        /// ChaFileDefine.ClothesKind 的成员名，顺序就是 SetClothesState 的 kind 参数。
-        /// KKS 是 9 个：top, bottom, bra, shorts, gloves, pantyhose, socks, shoes, shoes_inner。
-        /// 用 Enum.GetNames 取而不是写死 —— KK 只有 8 个，写死会越界。
-        /// </summary>
-        public static string[] ClothesKindNames
-        {
-            get
-            {
-                if (_clothesKindNames == null)
-                {
-                    try { _clothesKindNames = Enum.GetNames(typeof(ChaFileDefine.ClothesKind)); }
-                    catch (Exception) { _clothesKindNames = new string[0]; }
-                }
-                return _clothesKindNames;
-            }
-        }
-
-        /// <summary>部件名的中文显示（认不出来的就用原名）。
-        /// KKS 的枚举名是 top / bot / bra / shorts / gloves / panst / socks /
-        /// shoes_inner / shoes_outer，别照 KK 的写法猜。</summary>
-        public static string ClothesKindLabel(int i)
-        {
-            var names = ClothesKindNames;
-            if (i < 0 || i >= names.Length) return "#" + i;
-            switch (names[i].ToLowerInvariant())
-            {
-                case "top": return L10n.T("上衣");
-                case "bot":
-                case "bottom": return L10n.T("下衣");
-                case "bra": return L10n.T("胸罩");
-                case "shorts": return L10n.T("内裤");
-                case "gloves": return L10n.T("手套");
-                case "panst":
-                case "pantst":
-                case "pantyhose": return L10n.T("连裤袜");
-                case "socks": return L10n.T("袜子");
-                case "shoes": return L10n.T("鞋");
-                case "shoes_inner": return L10n.T("室内鞋");
-                case "shoes_outer": return L10n.T("鞋");
-                default: return names[i];
-            }
-        }
-
-        /// <summary>
-        /// 某个部件能选哪些状态字节。不同部位不一样 —— 内裤多一个「半脱2」，
-        /// 手套/袜子/鞋只有「穿 / 脱」。和 4_AutoSceneExport 的 PART_CHOICES 一致。
-        /// </summary>
-        public static int[] ClothesKindStates(int i)
-        {
-            var names = ClothesKindNames;
-            string n = (i >= 0 && i < names.Length) ? names[i].ToLowerInvariant() : "";
-            switch (n)
-            {
-                case "shorts":
-                    return new[] { 0, 1, 2, 3 };
-                case "gloves":
-                case "socks":
-                case "shoes":
-                case "shoes_inner":
-                case "shoes_outer":
-                    return new[] { 0, 3 };
-                default:
-                    return new[] { 0, 1, 3 };
-            }
-        }
-
-        /// <summary>状态字节 → 中文。0 穿 / 1 半脱 / 2 半脱2 / 3 脱。</summary>
-        public static string ClothesStateLabel(int state)
-        {
-            switch (state)
-            {
-                case 0: return L10n.T("穿");
-                case 1: return L10n.T("半脱");
-                case 2: return L10n.T("半脱2");
-                case 3: return L10n.T("脱");
-                default: return "?";
-            }
-        }
-
-        /// <summary>把配置里那串 "0,0,3,..." 解析成定长数组，缺的补 -1（不改）。</summary>
-        public static int[] ParseClothesParts(string s, int count)
-        {
-            var arr = new int[Mathf.Max(0, count)];
-            for (int i = 0; i < arr.Length; i++) arr[i] = -1;
-            if (string.IsNullOrEmpty(s)) return arr;
-            var bits = s.Split(',');
-            for (int i = 0; i < bits.Length && i < arr.Length; i++)
-            {
-                int v;
-                if (int.TryParse(bits[i].Trim(), out v) && v >= -1 && v <= 3) arr[i] = v;
-            }
-            return arr;
-        }
-
-        /// <summary>数组序列化回配置串。</summary>
-        public static string FormatClothesParts(int[] arr)
-        {
-            if (arr == null || arr.Length == 0) return "";
-            var sb = new StringBuilder();
-            for (int i = 0; i < arr.Length; i++)
-            {
-                if (i > 0) sb.Append(',');
-                sb.Append(arr[i]);
-            }
-            return sb.ToString();
-        }
-
         /// <summary>
         /// 收集要应用服装 / 体型的 female（含隐藏角色：换装卡里它们会入场，
         /// 必须同一套衣服、同一套体型）。
@@ -730,13 +620,13 @@ namespace KKPEHeightLock
                     {
                         if (slot == -2)
                         {
-                            var slots = AvailableOutfits(oc.charInfo);
+                            var slots = OutfitCatalog.AvailableOutfits(oc.charInfo);
                             if (slots.Count == 0)
                                 Log("[提示] 读不出可用服装槽位（角色卡可能还在加载），退回 #0 私服");
                             slot = (slots.Count > 0)
                                 ? slots[UnityEngine.Random.Range(0, slots.Count)]
                                 : 0;
-                            pickDesc = "#" + slot + " " + OutfitName(slot);
+                            pickDesc = "#" + slot + " " + OutfitCatalog.OutfitName(slot);
                         }
                     }
                     catch (Exception e) { Log("挑选服装槽失败：" + e.Message); }
@@ -823,83 +713,10 @@ namespace KKPEHeightLock
             catch (Exception) { return true; }
         }
 
-        /// <summary>
-        /// 角色卡里「真的有衣服」的服装槽位（任意部件 id &gt; 0）。随机服装只在这些槽位里挑，
-        /// 挑到空槽等于把角色扒光。
-        /// </summary>
-        public static List<int> AvailableOutfits(ChaControl ci)
-        {
-            var list = new List<int>();
-            try
-            {
-                var chaFile = ci != null ? ci.chaFile : null;
-                if (chaFile == null || chaFile.coordinate == null) return list;
-
-                var coord = chaFile.coordinate;
-                for (int i = 0; i < coord.Length; i++)
-                {
-                    var c = coord[i];
-                    if (c == null || c.clothes == null || c.clothes.parts == null) continue;
-                    var parts = c.clothes.parts;
-                    for (int k = 0; k < parts.Length; k++)
-                    {
-                        if (parts[k].id != 0) { list.Add(i); break; }
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Log("[提示] 读取服装槽位失败（随机服装退回默认槽）：" + e.Message);
-            }
-            return list;
-        }
-
-        /// <summary>服装槽位的显示名（和下拉框那套一致）。</summary>
-        public static string OutfitName(int slot)
-        {
-            switch (slot)
-            {
-                case 0: return L10n.T("私服");
-                case 1: return L10n.T("泳装");
-                case 2: return L10n.T("睡衣");
-                case 3: return L10n.T("浴衣");
-                case 4: return L10n.T("校内");
-                case 5: return L10n.T("体操");
-                case 6: return L10n.T("社团");
-                default: return "#" + slot;
-            }
-        }
-
-        /// <summary>
-        /// 主窗口「服装预设 → 随机」按钮用：给当前角色随机换一套**它自己有的**服装。
-        /// 返回换到第几套，-1 = 没有可用槽位。
-        /// </summary>
-        public static int RandomOutfit(ChaControl ci)
-        {
-            var slots = AvailableOutfits(ci);
-            if (slots.Count == 0)
-            {
-                Log("[提示] 这个角色的卡片里没有可用的服装槽位，随机服装跳过");
-                return -1;
-            }
-            int pick = slots[UnityEngine.Random.Range(0, slots.Count)];
-            try
-            {
-                ci.ChangeCoordinateTypeAndReload((ChaFileDefine.CoordinateType)pick);
-                Log("随机服装 → #" + pick + " " + OutfitName(pick));
-            }
-            catch (Exception e)
-            {
-                Log("[提示] 随机换装失败：" + e.Message);
-                return -1;
-            }
-            return pick;
-        }
-
         private static IEnumerator ConcatVideos(List<string> files, string output, Action<bool> done)
         {
             done(false);
-            string ffmpeg = FfmpegPath();
+            string ffmpeg = ProcRunner.Ffmpeg();
             if (string.IsNullOrEmpty(ffmpeg)) { Log("找不到 ffmpeg，无法合并"); yield break; }
 
             string listPath = Path.Combine(Path.GetDirectoryName(output),
@@ -913,170 +730,29 @@ namespace KKPEHeightLock
             try { File.WriteAllText(listPath, sb.ToString(), new UTF8Encoding(false)); }
             catch (Exception e) { Log("写合并列表失败：" + e.Message); yield break; }
 
-            string args = "-y -hide_banner -loglevel error -f concat -safe 0 -i " + Q(listPath)
-                        + " -c copy -movflags +faststart " + Q(output);
+            string args = "-y -hide_banner -loglevel error -f concat -safe 0 -i " + ProcRunner.Quote(listPath)
+                        + " -c copy -movflags +faststart " + ProcRunner.Quote(output);
             bool ok = false;
-            IEnumerator run = RunProcess(ffmpeg, args, delegate(bool r) { ok = r; });
+            IEnumerator run = ProcRunner.Run(ffmpeg, args, delegate(bool r) { ok = r; });
             while (run.MoveNext()) yield return run.Current;
 
             // 各段参数不一致（改过窗口尺寸 / 中途换过编码设置）时 -c copy 会失败，
             // 退一步重编码，慢但一定能合上。
-            if (!ok || !File.Exists(output) || FileSize(output) == 0)
+            if (!ok || !File.Exists(output) || Files.Size(output) == 0)
             {
                 Log("直接拼接失败，改用重编码合并…");
                 try { if (File.Exists(output)) File.Delete(output); } catch (Exception) { }
-                string args2 = "-y -hide_banner -loglevel error -f concat -safe 0 -i " + Q(listPath)
+                string args2 = "-y -hide_banner -loglevel error -f concat -safe 0 -i " + ProcRunner.Quote(listPath)
                              + " -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p"
-                             + " -movflags +faststart " + Q(output);
+                             + " -movflags +faststart " + ProcRunner.Quote(output);
                 bool ok2 = false;
-                IEnumerator run2 = RunProcess(ffmpeg, args2, delegate(bool r) { ok2 = r; });
+                IEnumerator run2 = ProcRunner.Run(ffmpeg, args2, delegate(bool r) { ok2 = r; });
                 while (run2.MoveNext()) yield return run2.Current;
                 ok = ok2;
             }
 
             try { File.Delete(listPath); } catch (Exception) { }
             done(ok && File.Exists(output));
-        }
-
-        // ============================================================ ReShade
-        // 本插件只读不写 ReShade 预设：泛光/暗角强度归用户在 ReShade 面板里调。
-
-        /// <summary>ReShade 真正会读的预设文件：以 ReShade.ini 里的 PresetPath 为准，取不到再退回默认名。</summary>
-        private static string ResolveReshadePresetPath()
-        {
-            string root = BepInEx.Paths.GameRootPath;
-            string fallback = Path.Combine(root, "KK_BloomVignette.ini");
-            try
-            {
-                string ini = Path.Combine(root, "ReShade.ini");
-                if (!File.Exists(ini)) return fallback;
-                string[] lines = File.ReadAllLines(ini);
-                for (int i = 0; i < lines.Length; i++)
-                {
-                    string t = lines[i].Trim();
-                    if (!t.StartsWith("PresetPath=", StringComparison.OrdinalIgnoreCase)) continue;
-                    string v = t.Substring("PresetPath=".Length).Trim();
-                    if (v.Length == 0) break;
-                    if (v.StartsWith(".\\", StringComparison.Ordinal)) v = v.Substring(2);
-                    else if (v.StartsWith("./", StringComparison.Ordinal)) v = v.Substring(2);
-                    if (!Path.IsPathRooted(v)) v = Path.Combine(root, v);
-                    return v;
-                }
-            }
-            catch (Exception) { }
-            return fallback;
-        }
-
-        /// <summary>
-        /// 淡入淡出：一律在屏上盖黑遮罩。ReShade 那边加不了 Fade 参数
-        /// （逐帧改预设不会触发重新编译），所以只能走屏上遮罩。
-        /// </summary>
-        private static void ApplyFade(float a)
-        {
-            SetFadeBlack(a);
-        }
-
-        // ---- ReShade 效果名 / technique 名（只用来读预设、写日志）
-        private const string FxEffect = "KK_BloomVignette.fx";
-        private const string FxTech = "KK_BloomVignette@" + FxEffect;
-
-        /// <summary>
-        /// 导出前只读看一眼 ReShade 预设：启用了哪些效果、本插件那几个参数是多少，打进日志。
-        /// 绝不写预设文件 —— 写了会把手调的值冲掉（导出改窗口尺寸时 ReShade 会重读预设）。
-        /// </summary>
-        public static void CheckReshadePreset()
-        {
-            try
-            {
-                string path = ResolveReshadePresetPath();
-                if (!File.Exists(path))
-                {
-                    Log("[ReShade] 没找到预设文件：" + path
-                        + "（效果完全按 ReShade 当前状态走，本插件只读不写）");
-                    return;
-                }
-
-                string techniques = null;
-                string section = null;
-                var vals = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                foreach (string raw in File.ReadAllLines(path))
-                {
-                    string t = raw.Trim();
-                    if (t.Length == 0) continue;
-                    if (t[0] == '[' && t[t.Length - 1] == ']')
-                    {
-                        section = t.Substring(1, t.Length - 2);
-                        continue;
-                    }
-                    int eq = t.IndexOf('=');
-                    if (eq <= 0) continue;
-                    string k = t.Substring(0, eq).Trim();
-                    string v = t.Substring(eq + 1).Trim();
-
-                    if (section == null || section.Length == 0)
-                    {
-                        if (k.Equals("Techniques", StringComparison.OrdinalIgnoreCase)) techniques = v;
-                    }
-                    else if (section.Equals(FxEffect, StringComparison.OrdinalIgnoreCase))
-                    {
-                        vals[k] = v;
-                    }
-                }
-
-                // 用户多半用自己的预设，这里只报「开了哪些效果」，不因为没勾本插件那个效果就报警
-                var names = new List<string>();
-                if (!string.IsNullOrEmpty(techniques))
-                {
-                    foreach (var item in techniques.Split(','))
-                    {
-                        string it = item.Trim();
-                        if (it.Length == 0) continue;
-                        int at = it.IndexOf('@');
-                        names.Add(at > 0 ? it.Substring(0, at) : it);
-                    }
-                }
-
-                Log("[ReShade] 当前预设：" + Path.GetFileName(path)
-                    + "，启用 " + names.Count + " 个效果"
-                    + (names.Count > 0 ? "：" + JoinHead(names, 8) : "（空预设）"));
-
-                bool techOn = !string.IsNullOrEmpty(techniques)
-                              && techniques.IndexOf(FxTech, StringComparison.OrdinalIgnoreCase) >= 0;
-
-                if (techOn)
-                    Log("[ReShade] 本插件的 KK_BloomVignette 也开着：阈值=" + GetVal(vals, "BloomThreshold")
-                        + " 泛光=" + GetVal(vals, "BloomIntensity")
-                        + " 半径=" + GetVal(vals, "BloomRadius")
-                        + " 暗角=" + GetVal(vals, "VignetteStrength")
-                        + "（ReShade 面板里的当前值，本插件只读不写）");
-                else
-                    Log("[ReShade] 当前预设没启用 KK_BloomVignette（泛光/暗角），成片就按你在 ReShade 面板里"
-                        + "勾上的效果录；想用插件的泛光/暗角，在 Home 面板里手动勾一下即可。");
-            }
-            catch (Exception e)
-            {
-                Log("[ReShade] 读预设失败：" + e.Message + "（不影响导出，效果按 ReShade 当前状态走）");
-            }
-        }
-
-        /// <summary>把前 n 个效果名拼成一行（多了用「等」收尾），日志别太长。</summary>
-        private static string JoinHead(List<string> names, int n)
-        {
-            var sb = new StringBuilder();
-            int show = Math.Min(n, names.Count);
-            for (int i = 0; i < show; i++)
-            {
-                if (i > 0) sb.Append("、");
-                sb.Append(names[i]);
-            }
-            if (names.Count > show) sb.Append(" 等");
-            return sb.ToString();
-        }
-
-        private static string GetVal(Dictionary<string, string> vals, string key)
-        {
-            string v;
-            return vals.TryGetValue(key, out v) ? v : "?";
         }
 
         /// <summary>日志里那一行「后期：…」。现在只有 ReShade 实时一条路。</summary>

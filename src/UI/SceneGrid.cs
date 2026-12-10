@@ -296,9 +296,9 @@ namespace KKPEHeightLock
             _viewStateLoaded = true;
             try
             {
-                _sceneDir = PathFix.Read(KKPEHeightLockPlugin.ExportTreeDir.Value) ?? "";
-                _sceneScroll.y = Mathf.Max(0f, KKPEHeightLockPlugin.ExportTreeScroll.Value);
-                _selectedPath = PathFix.Read(KKPEHeightLockPlugin.ExportTreeSel.Value) ?? "";
+                _sceneDir = PathFix.Read(Cfg.ExportTreeDir.Value) ?? "";
+                _sceneScroll.y = Mathf.Max(0f, Cfg.ExportTreeScroll.Value);
+                _selectedPath = PathFix.Read(Cfg.ExportTreeSel.Value) ?? "";
             }
             catch (Exception e)
             {
@@ -312,16 +312,16 @@ namespace KKPEHeightLock
             try
             {
                 string dir = _sceneDir ?? "";
-                if (!string.Equals(dir, KKPEHeightLockPlugin.ExportTreeDir.Value ?? "", StringComparison.Ordinal))
-                    KKPEHeightLockPlugin.ExportTreeDir.Value = dir;
+                if (!string.Equals(dir, Cfg.ExportTreeDir.Value ?? "", StringComparison.Ordinal))
+                    Cfg.ExportTreeDir.Value = dir;
 
                 float y = Mathf.Max(0f, _sceneScroll.y);
-                if (Math.Abs(KKPEHeightLockPlugin.ExportTreeScroll.Value - y) > 1f)
-                    KKPEHeightLockPlugin.ExportTreeScroll.Value = y;
+                if (Math.Abs(Cfg.ExportTreeScroll.Value - y) > 1f)
+                    Cfg.ExportTreeScroll.Value = y;
 
                 string sel = PathFix.ToConfig(_selectedPath ?? "");
-                if (!string.Equals(sel, KKPEHeightLockPlugin.ExportTreeSel.Value ?? "", StringComparison.Ordinal))
-                    KKPEHeightLockPlugin.ExportTreeSel.Value = sel;
+                if (!string.Equals(sel, Cfg.ExportTreeSel.Value ?? "", StringComparison.Ordinal))
+                    Cfg.ExportTreeSel.Value = sel;
             }
             catch (Exception e)
             {

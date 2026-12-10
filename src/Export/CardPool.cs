@@ -18,17 +18,17 @@ namespace KKPEHeightLock
         /// <summary>主角色卡（只替换第一个 female）。空 = 不区分主次。</summary>
         public static string Main
         {
-            get { return PathFix.Read(KKPEHeightLockPlugin.ExportFemaleCard.Value); }
+            get { return PathFix.Read(Cfg.ExportFemaleCard.Value); }
         }
 
         public static void SetMain(string path)
         {
-            KKPEHeightLockPlugin.ExportFemaleCard.Value = PathFix.ToConfig(path ?? "");
+            Cfg.ExportFemaleCard.Value = PathFix.ToConfig(path ?? "");
         }
 
         public static void ClearMain()
         {
-            KKPEHeightLockPlugin.ExportFemaleCard.Value = "";
+            Cfg.ExportFemaleCard.Value = "";
         }
 
         /// <summary>次角色卡（顺序 = 编号）。返回的是内部列表，别改它，要改走下面的方法。</summary>
@@ -36,7 +36,7 @@ namespace KKPEHeightLock
         {
             get
             {
-                string raw = KKPEHeightLockPlugin.ExportSubCards.Value ?? "";
+                string raw = Cfg.ExportSubCards.Value ?? "";
                 if (!string.Equals(raw, _subsRaw, StringComparison.Ordinal))
                 {
                     _subsRaw = raw;
@@ -57,8 +57,8 @@ namespace KKPEHeightLock
         /// <summary>次卡替换顺序：false = 数字优先，true = 随机。</summary>
         public static bool RandomOrder
         {
-            get { return KKPEHeightLockPlugin.ExportSubRandom.Value; }
-            set { KKPEHeightLockPlugin.ExportSubRandom.Value = value; }
+            get { return Cfg.ExportSubRandom.Value; }
+            set { Cfg.ExportSubRandom.Value = value; }
         }
 
         public static void SetSubs(List<string> list)
@@ -72,7 +72,7 @@ namespace KKPEHeightLock
                     sb.Append(PathFix.ToConfig(list[i]));
                 }
             _subsRaw = null;      // 下次访问重新解析
-            KKPEHeightLockPlugin.ExportSubCards.Value = sb.ToString();
+            Cfg.ExportSubCards.Value = sb.ToString();
         }
 
         public static void ClearSubs()

@@ -22,33 +22,33 @@ namespace KKPEHeightLock
             o.FemaleCard = CardPool.Main;
             o.SubCards = new List<string>(CardPool.Subs);
             o.SubRandom = CardPool.RandomOrder;
-            o.ReplaceFemale = KKPEHeightLockPlugin.ExportReplaceFemale.Value;
-            o.ReplaceHidden = KKPEHeightLockPlugin.ExportReplaceHidden.Value;
+            o.ReplaceFemale = Cfg.ExportReplaceFemale.Value;
+            o.ReplaceHidden = Cfg.ExportReplaceHidden.Value;
 
-            o.ShapeFromScene = KKPEHeightLockPlugin.ExportShapeFromScene.Value;
-            o.BustFromScene = KKPEHeightLockPlugin.ExportBustFromScene.Value;
-            o.BoneFromScene = KKPEHeightLockPlugin.ExportBoneFromScene.Value;
-            o.LockHeight = KKPEHeightLockPlugin.ExportLockHeight.Value;
+            o.ShapeFromScene = Cfg.ExportShapeFromScene.Value;
+            o.BustFromScene = Cfg.ExportBustFromScene.Value;
+            o.BoneFromScene = Cfg.ExportBoneFromScene.Value;
+            o.LockHeight = Cfg.ExportLockHeight.Value;
 
-            o.Outfit = KKPEHeightLockPlugin.ExportOutfit.Value;
+            o.Outfit = Cfg.ExportOutfit.Value;
             o.ClothesParts = (int[])ClothesPartSettings.Values.Clone();
 
-            o.Decensor = KKPEHeightLockPlugin.ExportDecensor.Value;
-            o.RemoveSpheres = KKPEHeightLockPlugin.ExportRemoveSpheres.Value;
-            o.MaleAlpha = KKPEHeightLockPlugin.ExportMaleAlpha.Value;
-            o.MaleAlphaEnabled = KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value;
-            o.ClampCharLight = KKPEHeightLockPlugin.ExportClampCharLight.Value;
-            o.MinShadowPower = KKPEHeightLockPlugin.ExportMinShadowPower.Value;
-            o.GlobalSkinCard = ResolveUserDataPath(KKPEHeightLockPlugin.ExportGlobalSkinCard.Value);
-            o.MinSeconds = KKPEHeightLockPlugin.ExportMinSeconds.Value;
-            o.FadeSeconds = KKPEHeightLockPlugin.ExportFadeSeconds.Value;
-            o.Fps = Mathf.Clamp(KKPEHeightLockPlugin.ExportFps.Value, 1, 240);
-            o.ResizeWidth = Mathf.Max(0, KKPEHeightLockPlugin.ExportResizeWidth.Value);
-            o.ResizeHeight = Mathf.Max(0, KKPEHeightLockPlugin.ExportResizeHeight.Value);
-            o.OutputDir = SceneCatalog.ResolveDir(PathFix.Read(KKPEHeightLockPlugin.ExportOutputDir.Value));
-            o.Merge = KKPEHeightLockPlugin.ExportMerge.Value;
-            o.KeepSegments = KKPEHeightLockPlugin.ExportKeepSegments.Value;
-            o.UncapFps = KKPEHeightLockPlugin.ExportUncapFps.Value;
+            o.Decensor = Cfg.ExportDecensor.Value;
+            o.RemoveSpheres = Cfg.ExportRemoveSpheres.Value;
+            o.MaleAlpha = Cfg.ExportMaleAlpha.Value;
+            o.MaleAlphaEnabled = Cfg.ExportMaleAlphaEnabled.Value;
+            o.ClampCharLight = Cfg.ExportClampCharLight.Value;
+            o.MinShadowPower = Cfg.ExportMinShadowPower.Value;
+            o.GlobalSkinCard = ResolveUserDataPath(Cfg.ExportGlobalSkinCard.Value);
+            o.MinSeconds = Cfg.ExportMinSeconds.Value;
+            o.FadeSeconds = Cfg.ExportFadeSeconds.Value;
+            o.Fps = Mathf.Clamp(Cfg.ExportFps.Value, 1, 240);
+            o.ResizeWidth = Mathf.Max(0, Cfg.ExportResizeWidth.Value);
+            o.ResizeHeight = Mathf.Max(0, Cfg.ExportResizeHeight.Value);
+            o.OutputDir = SceneCatalog.ResolveDir(PathFix.Read(Cfg.ExportOutputDir.Value));
+            o.Merge = Cfg.ExportMerge.Value;
+            o.KeepSegments = Cfg.ExportKeepSegments.Value;
+            o.UncapFps = Cfg.ExportUncapFps.Value;
 
             // 后期只剩 ReShade 一条路：泛光/暗角在 present 之后加，
             // 只有 KKReshade 的共享内存通路能抓到（代价是用不了零拷贝）。

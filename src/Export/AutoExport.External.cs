@@ -107,7 +107,7 @@ namespace KKPEHeightLock
                 List<string> candidates = new List<string>();
                 try
                 {
-                    string custom = (KKPEHeightLockPlugin.ExportWatchPython.Value ?? "").Trim();
+                    string custom = (Cfg.ExportWatchPython.Value ?? "").Trim();
                     if (custom.Length > 0) candidates.Add(custom);
                 }
                 catch (Exception) { }

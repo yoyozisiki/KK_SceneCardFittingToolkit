@@ -35,6 +35,10 @@ Koikatsu Sunshine（KKS）CharaStudio 的插件。
 3. esc退出导出
 4. ctrl+左键全选场景卡角色卡文件夹
 
+## 4.开发者文档
+
+架构分层、每个源文件的职责、流程图与 SOLID 落地情况见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+
 ### 宿主程序
 
 Koikatsu Sunshine / CharaStudio © Illusion。本项目与其开发商、发行商**没有任何隶属关系**，也不包含游戏的任何资源文件。

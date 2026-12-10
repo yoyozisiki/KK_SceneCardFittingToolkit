@@ -15,7 +15,7 @@ namespace KKPEHeightLock
                                              string segRoot, int index, int attempt, StringSink done)
         {
             done(null);
-            string tag = "s" + index.ToString("000") + "_" + SafeName(Path.GetFileNameWithoutExtension(scenePath));
+            string tag = "s" + index.ToString("000") + "_" + Files.Safe(Path.GetFileNameWithoutExtension(scenePath));
             // 被暂停打断后重录时换个目录（_r2、_r3…）：VideoExport 收尾时还在用旧目录，
             // 不能删，换个新的最干净。预览不录制，不需要建目录。
             string segDir = null;
@@ -227,7 +227,7 @@ namespace KKPEHeightLock
             if (didReplace)
             {
                 float settleSec = 3f;
-                try { settleSec = Mathf.Max(0f, KKPEHeightLockPlugin.ExportReplaceSettle.Value); }
+                try { settleSec = Mathf.Max(0f, Cfg.ExportReplaceSettle.Value); }
                 catch (Exception) { }
                 // 预览只看效果、不录制：不必等动骨稳定，省掉最后那几秒
                 if (o.PreviewOnly) settleSec = 0f;
@@ -342,7 +342,7 @@ namespace KKPEHeightLock
             // ---- 6) 开录 + 逐帧驱时间轴
             SetPhase("出帧中…");
             // 换场景/换人都会新建 Canvas 和组件，开录前再清一次
-            if (o.RealtimeFx) EnforceCinemaMode();
+            if (o.RealtimeFx) CinemaMode.Enforce();
             string before = VeCtl.SnapshotNewestMp4(segDir);
             bool rtFade = o.RealtimeFade;   // 淡入淡出在屏上做，不走 ffmpeg
 
@@ -350,7 +350,7 @@ namespace KKPEHeightLock
             ScenePlayerModule.TimelinePause();
             HoldTimeline = false;
             // 黑场必须在 Record() 之前压上：VideoExport 从按下录制那一帧就开始采
-            if (rtFade) ApplyFade(1f);
+            if (rtFade) FadeOverlay.Set(1f);
 
             VeCtl.Record();
             // 等第一帧真正被采集（避开 ffmpeg 启动抖动）
@@ -377,7 +377,7 @@ namespace KKPEHeightLock
             IEnumerator cap = CaptureFrames(o, tlSec, loop, expectFrames, fadeFrames, rtFade);
             while (cap.MoveNext()) yield return cap.Current;
 
-            if (o.RealtimeFx) RestoreImgui();   // 录完立刻还原，别拖累下一张卡
+            if (o.RealtimeFx) CinemaMode.RestoreImgui();   // 录完立刻还原，别拖累下一张卡
 
             // 暂停打断：视频是半截的，上层会丢掉它并重录这张卡
             if (_pauseInterrupt)
@@ -408,7 +408,7 @@ namespace KKPEHeightLock
                 raw = VeCtl.FindOutput(segDir, before);
                 if (raw != null)
                 {
-                    long size = FileSize(raw);
+                    long size = Files.Size(raw);
 
                     if (size > 0 && size == lastSize) stable++;
                     else stable = 0;
@@ -417,7 +417,7 @@ namespace KKPEHeightLock
                     // 首选判据：mp4 结构完整 + 大小 1 秒没变；兜底：大小 10 秒没变。
                     // 不用「ffmpeg 进程在不在」当兜底 —— faststart 收尾阶段进程已退出、
                     // 文件却还在重写。
-                    bool finalized = IsMp4Finalized(raw);
+                    bool finalized = Files.IsMp4Finalized(raw);
                     if (size > 0 && finalized && stable >= 5) break;
                     if (size > 0 && !finalized && stable >= 50)
                     {
@@ -450,8 +450,8 @@ namespace KKPEHeightLock
                 var cur = VeCtl.FindOutput(segDir, before);
                 if (!string.IsNullOrEmpty(cur) && File.Exists(cur))
                 {
-                    long sz = FileSize(cur);
-                    bool ok = sz > 0 && IsMp4Finalized(cur) && sz == settleLast;
+                    long sz = Files.Size(cur);
+                    bool ok = sz > 0 && Files.IsMp4Finalized(cur) && sz == settleLast;
                     settleOk = ok ? settleOk + 1 : 0;
                     settleLast = sz;
                     raw = cur;
@@ -467,14 +467,14 @@ namespace KKPEHeightLock
 
             // 最后再锁一次：混流刚完成的一瞬间，文件名会从 <时间>.mp4 变成 final_<时间>.mp4
             var latest = VeCtl.FindOutput(segDir, before);
-            if (!string.IsNullOrEmpty(latest) && File.Exists(latest) && FileSize(latest) > 0
+            if (!string.IsNullOrEmpty(latest) && File.Exists(latest) && Files.Size(latest) > 0
                 && !string.Equals(latest, raw, StringComparison.OrdinalIgnoreCase))
             {
                 Log("已锁定混流后的文件：" + Path.GetFileName(latest)
                     + (string.IsNullOrEmpty(raw) ? "" : "（原 " + Path.GetFileName(raw) + " 已不在）"));
                 raw = latest;
             }
-            else if (!string.IsNullOrEmpty(latest) && File.Exists(latest) && FileSize(latest) > 0)
+            else if (!string.IsNullOrEmpty(latest) && File.Exists(latest) && Files.Size(latest) > 0)
                 raw = latest;
 
             if (string.IsNullOrEmpty(raw) || !File.Exists(raw))
@@ -483,10 +483,10 @@ namespace KKPEHeightLock
                 yield break;
             }
 
-            long rawLen = FileSize(raw);
+            long rawLen = Files.Size(raw);
             if (settleOk < 4)
                 Log("[警告] 20 秒内文件一直没定稿（大小 " + rawLen + " 字节），后面可能出错");
-            Log("原始片段：" + Path.GetFileName(raw) + "（" + HumanSize(rawLen) + "）");
+            Log("原始片段：" + Path.GetFileName(raw) + "（" + Files.Human(rawLen) + "）");
             if (rawLen < 2048)
                 Log("[警告] 原始片段异常小（" + rawLen + " 字节），VideoExport 可能没正常编码");
 
@@ -494,7 +494,7 @@ namespace KKPEHeightLock
             // 不跑 ffmpeg 后期：泛光/暗角由 ReShade 实时出、淡入淡出是录制时盖的黑场，
             // 两样都已经在画面里，重编码只会掉画质。
             string finalPath = Path.Combine(segRoot, tag + ".mp4");
-            TryMove(raw, finalPath);
+            Files.TryMove(raw, finalPath);
 
             if (!File.Exists(finalPath))
             {

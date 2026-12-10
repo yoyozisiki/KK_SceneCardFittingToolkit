@@ -126,8 +126,8 @@ namespace KKPEHeightLock
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6);
-            KKPEHeightLockPlugin.ExportReplaceFemale.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportReplaceFemale.Value,
+            Cfg.ExportReplaceFemale.Value = GUILayout.Toggle(
+                Cfg.ExportReplaceFemale.Value,
                 L10n.T("  替换所有 female（保留 male）"), _toggle, GUILayout.Height(28));
             Rect dynRect = GUILayoutUtility.GetLastRect();
             GUILayout.EndVertical();
@@ -155,29 +155,29 @@ namespace KKPEHeightLock
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("语言"), _label, GUILayout.Width(72));
             Dropdown("lang", 150f, L10n.LanguageNames,
-                Mathf.Clamp((int)KKPEHeightLockPlugin.UiLanguage.Value, 0,
+                Mathf.Clamp((int)Cfg.UiLanguage.Value, 0,
                             L10n.LanguageNames.Length - 1),
-                delegate(int i) { KKPEHeightLockPlugin.UiLanguage.Value = (UiLang)i; });
+                delegate(int i) { Cfg.UiLanguage.Value = (UiLang)i; });
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("输出尺寸"), _label, GUILayout.Width(72));
-            IntField(KKPEHeightLockPlugin.ExportResizeWidth, 62);
+            IntField(Cfg.ExportResizeWidth, 62);
             GUILayout.Label("×", _label, GUILayout.Width(14));
-            IntField(KKPEHeightLockPlugin.ExportResizeHeight, 62);
+            IntField(Cfg.ExportResizeHeight, 62);
             GUILayout.Label(L10n.T("0 = 窗口原尺寸"), _labelSm);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("帧率"), _label, GUILayout.Width(72));
-            IntField(KKPEHeightLockPlugin.ExportFps, 62);
+            IntField(Cfg.ExportFps, 62);
             GUILayout.Label("fps", _labelSm, GUILayout.Width(28));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("时长"), _label, GUILayout.Width(46));
             GUILayout.Label(L10n.T("按 Timeline，不足补齐到"), _label, GUILayout.Width(176));
-            FloatField(KKPEHeightLockPlugin.ExportMinSeconds, 58);
+            FloatField(Cfg.ExportMinSeconds, 58);
             GUILayout.Label(L10n.T("秒"), _labelSm, GUILayout.Width(24));
             GUILayout.EndHorizontal();
             GUILayout.Label(L10n.T("时间轴更长按时间轴；更短或没有时间轴就录这么久（循环补齐）"),
@@ -185,13 +185,13 @@ namespace KKPEHeightLock
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("头尾各多录"), _label, GUILayout.Width(92));
-            FloatField(KKPEHeightLockPlugin.ExportFadeSeconds, 58);
+            FloatField(Cfg.ExportFadeSeconds, 58);
             GUILayout.Label(L10n.T("秒"), _labelSm);
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("换人后等待"), _label, GUILayout.Width(92));
-            FloatField(KKPEHeightLockPlugin.ExportReplaceSettle, 58);
+            FloatField(Cfg.ExportReplaceSettle, 58);
             GUILayout.Label(L10n.T("秒（等头发/裙子物理稳定）"), _labelSm);
             GUILayout.EndHorizontal();
 
@@ -199,19 +199,19 @@ namespace KKPEHeightLock
 
             GUILayout.Label(L10n.T("体型来源：选中 = 场景原角色，未选中 = 角色卡"), _labelSm);
             GUILayout.BeginHorizontal();
-            KKPEHeightLockPlugin.ExportShapeFromScene.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportShapeFromScene.Value, L10n.T("  体型滑块"), _toggle,
+            Cfg.ExportShapeFromScene.Value = GUILayout.Toggle(
+                Cfg.ExportShapeFromScene.Value, L10n.T("  体型滑块"), _toggle,
                 GUILayout.Width(128), GUILayout.Height(28));
-            KKPEHeightLockPlugin.ExportBustFromScene.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportBustFromScene.Value, L10n.T("  乳量+骨骼"), _toggle,
+            Cfg.ExportBustFromScene.Value = GUILayout.Toggle(
+                Cfg.ExportBustFromScene.Value, L10n.T("  乳量+骨骼"), _toggle,
                 GUILayout.Width(128), GUILayout.Height(28));
-            KKPEHeightLockPlugin.ExportBoneFromScene.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportBoneFromScene.Value, L10n.T("  骨架类型"), _toggle,
+            Cfg.ExportBoneFromScene.Value = GUILayout.Toggle(
+                Cfg.ExportBoneFromScene.Value, L10n.T("  骨架类型"), _toggle,
                 GUILayout.Width(128), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
-            KKPEHeightLockPlugin.ExportLockHeight.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportLockHeight.Value,
+            Cfg.ExportLockHeight.Value = GUILayout.Toggle(
+                Cfg.ExportLockHeight.Value,
                 L10n.T("  锁定身高 cf_n_height"), _toggle, GUILayout.Width(240), GUILayout.Height(28));
 
             HLine();
@@ -219,9 +219,9 @@ namespace KKPEHeightLock
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("服装预设"), _label, GUILayout.Width(78));
             Dropdown("outfit", 150f, OutfitNames,
-                OutfitToIndex(KKPEHeightLockPlugin.ExportOutfit.Value),
-                delegate(int i) { KKPEHeightLockPlugin.ExportOutfit.Value = IndexToOutfit(i); });
-            GUILayout.Label(KKPEHeightLockPlugin.ExportOutfit.Value == -2
+                OutfitToIndex(Cfg.ExportOutfit.Value),
+                delegate(int i) { Cfg.ExportOutfit.Value = IndexToOutfit(i); });
+            GUILayout.Label(Cfg.ExportOutfit.Value == -2
                 ? L10n.T("每人都从自己有的套装里随机")
                 : L10n.T("不改 = 保留场景原服装"), _labelSm);
             GUILayout.EndHorizontal();
@@ -231,44 +231,44 @@ namespace KKPEHeightLock
             HLine();
 
             GUILayout.BeginHorizontal();
-            KKPEHeightLockPlugin.ExportDecensor.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportDecensor.Value, L10n.T("  去马赛克/圣光"), _toggle,
+            Cfg.ExportDecensor.Value = GUILayout.Toggle(
+                Cfg.ExportDecensor.Value, L10n.T("  去马赛克/圣光"), _toggle,
                 GUILayout.Width(190), GUILayout.Height(28));
-            KKPEHeightLockPlugin.ExportRemoveSpheres.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportRemoveSpheres.Value, L10n.T("  去无用球体"), _toggle,
+            Cfg.ExportRemoveSpheres.Value = GUILayout.Toggle(
+                Cfg.ExportRemoveSpheres.Value, L10n.T("  去无用球体"), _toggle,
                 GUILayout.Width(160), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
-            KKPEHeightLockPlugin.ExportMerge.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportMerge.Value, L10n.T("  合并成一个视频"), _toggle,
+            Cfg.ExportMerge.Value = GUILayout.Toggle(
+                Cfg.ExportMerge.Value, L10n.T("  合并成一个视频"), _toggle,
                 GUILayout.Width(190), GUILayout.Height(28));
-            KKPEHeightLockPlugin.ExportKeepSegments.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportKeepSegments.Value, L10n.T("  保留分段视频"), _toggle,
+            Cfg.ExportKeepSegments.Value = GUILayout.Toggle(
+                Cfg.ExportKeepSegments.Value, L10n.T("  保留分段视频"), _toggle,
                 GUILayout.Width(180), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
             // 续导：内存由随插件启动的 Python 监控，不足时会在卡间重启游戏接着导
             GUILayout.BeginHorizontal();
-            KKPEHeightLockPlugin.ExportResume.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportResume.Value, L10n.T("  续导：跳过已导出的卡"), _toggle,
+            Cfg.ExportResume.Value = GUILayout.Toggle(
+                Cfg.ExportResume.Value, L10n.T("  续导：跳过已导出的卡"), _toggle,
                 GUILayout.Width(230), GUILayout.Height(28));
             GUILayout.EndHorizontal();
             GUILayout.Label(L10n.T("续导：导出中途重启游戏后，自动跳过已完成的卡继续导出。"), _labelSm);
 
             // male 半透明：总开关关掉就完全不碰 male 材质；打开才用数值（0 = 不处理，越小越透）
             GUILayout.BeginHorizontal();
-            KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value = GUILayout.Toggle(
-                KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value, L10n.T("  male 半透明"), _toggle,
+            Cfg.ExportMaleAlphaEnabled.Value = GUILayout.Toggle(
+                Cfg.ExportMaleAlphaEnabled.Value, L10n.T("  male 半透明"), _toggle,
                 GUILayout.Width(140), GUILayout.Height(28));
-            bool maleOn = KKPEHeightLockPlugin.ExportMaleAlphaEnabled.Value;
+            bool maleOn = Cfg.ExportMaleAlphaEnabled.Value;
             bool maleOldEnabled = GUI.enabled;
             GUI.enabled = maleOn;
-            float maleA = KKPEHeightLockPlugin.ExportMaleAlpha.Value;
+            float maleA = Cfg.ExportMaleAlpha.Value;
             float maleNew = GUILayout.HorizontalSlider(maleA, 0f, 1f,
                 GUILayout.Width(160), GUILayout.Height(20));
             if (Math.Abs(maleNew - maleA) > 0.001f)
-                KKPEHeightLockPlugin.ExportMaleAlpha.Value = maleNew;
+                Cfg.ExportMaleAlpha.Value = maleNew;
             GUILayout.Label(!maleOn
                     ? L10n.T("不启用")
                     : (maleA < 0.01f ? L10n.T("不处理") : maleA.ToString("0.00")),
@@ -279,14 +279,14 @@ namespace KKPEHeightLock
             // 角色光照上限：只在应用了全局皮肤卡时才生效，0 = 不处理
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("光照上限"), _label, GUILayout.Width(96), GUILayout.Height(24));
-            FloatField(KKPEHeightLockPlugin.ExportClampCharLight, 58);
+            FloatField(Cfg.ExportClampCharLight, 58);
             GUILayout.Label(L10n.T("仅全局皮肤时生效，0 = 不处理"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
 
             // 阴影下限：只对 shader 为 KKUSSitem 的衣物/饰品材质生效
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("阴影下限"), _label, GUILayout.Width(96), GUILayout.Height(24));
-            FloatField(KKPEHeightLockPlugin.ExportMinShadowPower, 58);
+            FloatField(Cfg.ExportMinShadowPower, 58);
             GUILayout.Label(L10n.T("仅 KKUSSitem 衣物，0 = 不处理"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
 
@@ -323,22 +323,22 @@ namespace KKPEHeightLock
             for (int i = 0; i < parts.Length; i++)
             {
                 if (col == 0) GUILayout.BeginHorizontal();
-                GUILayout.Label(AutoExport.ClothesKindLabel(i), _label, GUILayout.Width(58));
+                GUILayout.Label(ClothesCatalog.ClothesKindLabel(i), _label, GUILayout.Width(58));
 
-                var states = AutoExport.ClothesKindStates(i);
+                var states = ClothesCatalog.ClothesKindStates(i);
                 var items = new string[states.Length + 1];
                 items[0] = L10n.T("不改");
                 int cur = 0;
                 for (int s = 0; s < states.Length; s++)
                 {
-                    items[s + 1] = AutoExport.ClothesStateLabel(states[s]);
+                    items[s + 1] = ClothesCatalog.ClothesStateLabel(states[s]);
                     if (parts[i] == states[s]) cur = s + 1;
                 }
 
                 int slot = i;
                 Dropdown("part" + slot, 116f, items, cur, delegate(int pick)
                 {
-                    var st = AutoExport.ClothesKindStates(slot);
+                    var st = ClothesCatalog.ClothesKindStates(slot);
                     ClothesPartSettings.Set(slot, (pick == 0) ? -1 : st[pick - 1]);
                 }, 26f);
 
@@ -361,7 +361,7 @@ namespace KKPEHeightLock
         private static void DrawCardPreview()
         {
             const int S = 100;
-            string card = PathFix.Read(KKPEHeightLockPlugin.ExportFemaleCard.Value);
+            string card = PathFix.Read(Cfg.ExportFemaleCard.Value);
             if (!string.IsNullOrEmpty(card) && card != _previewPath)
             {
                 if (_previewTex != null) { UnityEngine.Object.Destroy(_previewTex); _previewTex = null; }

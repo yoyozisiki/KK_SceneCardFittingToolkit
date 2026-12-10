@@ -60,7 +60,7 @@ namespace KKPEHeightLock
             if (Paused)
             {
                 // 黑场先撤掉：暂停时用户要看画面
-                ApplyFade(0f);
+                FadeOverlay.Set(0f);
                 // 正在录就把这张卡标记成「半成品」，CaptureFrames 见到标记会收尾
                 if (VeCtl.IsRecording) _pauseInterrupt = true;
                 SetPhase("已暂停：按 ESC 继续");
@@ -73,32 +73,6 @@ namespace KKPEHeightLock
                 Log("==== 继续导出 ====");
                 WriteStatus("running");
             }
-        }
-
-        /// <summary>实时淡入淡出的黑场不透明度：0 = 不遮，1 = 全黑。</summary>
-        public static float FadeBlack { get; private set; }
-
-        /// <summary>
-        /// 画全屏黑场（实时淡入淡出）。必须在 SuppressGui 判断之前调用：
-        /// 导出期间插件界面要藏，但这层黑场恰恰要留在画面上。
-        /// </summary>
-        public static void DrawFadeOverlay()
-        {
-            if (FadeBlack <= 0.001f) return;
-            // GUI.depth 越小越靠上：压到 -1000，保证黑场盖在其他插件的日志覆盖层之上
-            int oldDepth = GUI.depth;
-            GUI.depth = -1000;
-            Color old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, Mathf.Clamp01(FadeBlack));
-            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
-            GUI.color = old;
-            GUI.depth = oldDepth;
-        }
-
-        /// <summary>设置黑场不透明度（0~1），自动夹取。</summary>
-        internal static void SetFadeBlack(float a)
-        {
-            FadeBlack = Mathf.Clamp01(a);
         }
 
         /// <summary>由插件的 LateUpdate() 调用：VideoExport 实例可能比本插件晚初始化。</summary>
@@ -210,7 +184,7 @@ namespace KKPEHeightLock
         private static IEnumerator WaitStudioReady()
         {
             float ceiling = 15f;
-            try { ceiling = Mathf.Max(5f, KKPEHeightLockPlugin.ExportStartupDelay.Value); }
+            try { ceiling = Mathf.Max(5f, Cfg.ExportStartupDelay.Value); }
             catch (Exception) { }
 
             SetPhase("等待 Studio 启动完成…");
@@ -276,7 +250,7 @@ namespace KKPEHeightLock
             StartWatch();          // 插件自己拉起 Python，导出结束 Python 自行退出
             _suppressGui = opts.RealtimeFx;
             // 走 ReShade 通路时截的是最终画面，必须先把整屏清干净
-            if (opts.RealtimeFx) EnterCinemaMode();
+            if (opts.RealtimeFx) CinemaMode.Enter();
             Segments.Clear();
             Failures.Clear();
             MergedOutput = null;
@@ -410,7 +384,7 @@ namespace KKPEHeightLock
                 + $"，去码={Yn(o.Decensor)}，去球={Yn(o.RemoveSpheres)}，替换 female={Yn(o.ReplaceFemale)}");
             Log($"后期：{DescribeFx(o)}");
             // 只读检查，绝不写 ReShade 预设：泛光/暗角强度归用户在 ReShade 面板里调。
-            if (o.RealtimeFx) CheckReshadePreset();
+            if (o.RealtimeFx) ReshadePreset.Inspect();
 
             float t0 = Time.realtimeSinceStartup;
 
@@ -505,7 +479,7 @@ namespace KKPEHeightLock
                 {
                     Segments.Add(outPath);
                     AppendManifest(scene, outPath);
-                    Log("片段完成：" + Path.GetFileName(outPath) + "（" + HumanSize(FileSize(outPath)) + "）");
+                    Log("片段完成：" + Path.GetFileName(outPath) + "（" + Files.Human(Files.Size(outPath)) + "）");
                 }
                 else
                 {
@@ -623,8 +597,8 @@ namespace KKPEHeightLock
             Paused = false;
             _pauseInterrupt = false;
             _suppressGui = false;
-            ApplyFade(0f);             // 别把黑场留在画面上
-            ExitCinemaMode();          // 把静音的 GUI / Canvas / 窗口全部还原
+            FadeOverlay.Set(0f);             // 别把黑场留在画面上
+            CinemaMode.Exit();          // 把静音的 GUI / Canvas / 窗口全部还原
             Progress = 1f;
             if (!preview) WriteStatus(state, reason);
         }

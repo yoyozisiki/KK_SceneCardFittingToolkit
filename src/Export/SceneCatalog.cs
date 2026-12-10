@@ -82,7 +82,7 @@ namespace KKPEHeightLock
             try
             {
                 // SceneDir 支持多个根目录，用 ; 分隔
-                string raw = PathFix.Read(KKPEHeightLockPlugin.ExportSceneDir.Value);
+                string raw = PathFix.Read(Cfg.ExportSceneDir.Value);
                 var cand = new List<string>();
                 foreach (var part in raw.Split(';'))
                 {
@@ -151,16 +151,6 @@ namespace KKPEHeightLock
             catch (Exception e)
             {
                 _info = L10n.T("扫描失败：") + e.Message;
-            }
-        }
-
-        /// <summary>丢掉每张卡缓存的 Timeline 信息（诊断用）。</summary>
-        public static void ClearTimelineCache()
-        {
-            for (int i = 0; i < _items.Count; i++)
-            {
-                _items[i].tl = null;
-                _items[i].tlLoaded = false;
             }
         }
 

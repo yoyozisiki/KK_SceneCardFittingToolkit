@@ -3,12 +3,16 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Diagnostics;
 using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    public static partial class AutoExport
+    /// <summary>
+    /// 导出期的「清场」：ReShade 抓的是 present 之后的最终画面，
+    /// 任何插件画在屏上的东西都会进视频，所以把 uGUI / IMGUI / 控制台窗口全收掉。
+    /// 只碰 enabled 和窗口可见性，进场前状态全记下来，退出时原样还原。
+    /// </summary>
+    internal static class CinemaMode
     {
         // ================================================== 导出期的「清场」模式
         // ReShade 抓的是 present 之后的最终画面，任何插件画在屏上的东西都会进视频，
@@ -59,12 +63,9 @@ namespace KKPEHeightLock
             return false;
         }
 
-        /// <summary>
-        /// 进入清场模式：藏掉所有 Canvas、藏掉控制台窗口。
-        /// IMGUI 不在这里关 —— enabled=false 会连带停掉 Update，
-        /// 而场景加载阶段正靠这些组件摆相机、跑 Timeline。见 EnforceCinemaMode。
-        /// </summary>
-        public static void EnterCinemaMode()
+        /// <summary>进入清场：藏 Canvas 与控制台窗口。IMGUI 留到 Enforce，
+        /// 因为 enabled=false 会连带停掉 Update，而加载阶段正靠这些组件摆相机。</summary>
+        public static void Enter()
         {
             _mutedBehaviours.Clear();
             _mutedCanvases.Clear();
@@ -73,19 +74,19 @@ namespace KKPEHeightLock
             MuteCanvases();
             HideConsoleWindows();
 
-            Log("[清场] 藏 Canvas " + _mutedCanvases.Count + " 个、窗口 "
+            AutoExport.Log("[清场] 藏 Canvas " + _mutedCanvases.Count + " 个、窗口 "
                 + _hiddenWindows.Count + " 个");
         }
 
         /// <summary>
         /// 换场景后重新扫一遍：场景加载会新建 Canvas / 新组件，只靠导出前那一次会漏掉。
         /// </summary>
-        public static void EnforceCinemaMode()
+        public static void Enforce()
         {
             MuteCanvases();
             HideConsoleWindows();
             MuteImguiComponents();
-            Log("[清场] 静音 IMGUI " + _mutedBehaviours.Count + " 个");
+            AutoExport.Log("[清场] 静音 IMGUI " + _mutedBehaviours.Count + " 个");
         }
 
         /// <summary>录完一段立刻把 IMGUI 还原，别影响下一张卡的加载。</summary>
@@ -103,7 +104,7 @@ namespace KKPEHeightLock
             _mutedBehaviours.Clear();
         }
 
-        public static void ExitCinemaMode()
+        public static void Exit()
         {
             for (int i = 0; i < _mutedBehaviours.Count; i++)
             {
@@ -225,7 +226,7 @@ namespace KKPEHeightLock
                     }
                 }
             }
-            catch (Exception e) { Log("[清场] 静音 IMGUI 失败：" + e.Message); }
+            catch (Exception e) { AutoExport.Log("[清场] 静音 IMGUI 失败：" + e.Message); }
         }
 
         /// <summary>藏掉所有 Canvas（游戏 UI 和插件 UI 都是 uGUI）。</summary>
@@ -243,7 +244,7 @@ namespace KKPEHeightLock
                     c.enabled = false;
                 }
             }
-            catch (Exception e) { Log("[清场] 藏 Canvas 失败：" + e.Message); }
+            catch (Exception e) { AutoExport.Log("[清场] 藏 Canvas 失败：" + e.Message); }
         }
 
         /// <summary>
@@ -275,48 +276,7 @@ namespace KKPEHeightLock
                     return true;
                 }, IntPtr.Zero);
             }
-            catch (Exception e) { Log("[清场] 藏控制台窗口失败：" + e.Message); }
+            catch (Exception e) { AutoExport.Log("[清场] 藏控制台窗口失败：" + e.Message); }
         }
-
-        public static int CurrentIndex { get; private set; }
-        public static int TotalCount { get; private set; }
-        public static string CurrentSceneName { get; private set; }
-        public static string Phase { get; private set; }
-        public static float Progress { get; private set; }
-
-        /// <summary>本次运行的成片（按场景顺序）。</summary>
-        public static readonly List<string> Segments = new List<string>();
-        /// <summary>本次运行失败的场景与原因。</summary>
-        public static readonly List<string> Failures = new List<string>();
-        /// <summary>最近一条合并好的成片。</summary>
-        public static string MergedOutput { get; private set; }
-
-        private static readonly List<string> _log = new List<string>();
-        private static readonly object _logLock = new object();
-
-        public static List<string> LogLines
-        {
-            get { lock (_logLock) return new List<string>(_log); }
-        }
-
-        private static MonoBehaviour _host;
-
-        internal static void Log(string msg)
-        {
-            string line = DateTime.Now.ToString("HH:mm:ss") + "  " + msg;
-            lock (_logLock)
-            {
-                _log.Add(line);
-                if (_log.Count > 400) _log.RemoveRange(0, _log.Count - 400);
-            }
-            KKPEHeightLockPlugin.Log.LogMessage("[导出] " + msg);
-        }
-
-        private static void SetPhase(string p)
-        {
-            Phase = p;
-            KKPEHeightLockPlugin.Log.LogMessage("[导出] " + p);
-        }
-
     }
 }

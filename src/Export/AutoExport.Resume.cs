@@ -70,7 +70,7 @@ namespace KKPEHeightLock
             ResetResume();
             // 清单每次都写：哪怕这次没开续导，下次想接着导也能认出来
             _manifestPath = Path.Combine(ownSegRoot, ManifestName);
-            if (!KKPEHeightLockPlugin.ExportResume.Value) return;
+            if (!Cfg.ExportResume.Value) return;
 
             string batch = FindLatestBatch(root, ownSegRoot);
             if (string.IsNullOrEmpty(batch))

@@ -305,8 +305,8 @@ namespace KKPEHeightLock
         private static void ApplyCardPick(string path)
         {
             if (_cardPickTarget == 1) CardPool.SetMain(path);
-            else if (_cardPickerIsFemale) KKPEHeightLockPlugin.FemaleCardPath.Value = path;
-            else KKPEHeightLockPlugin.MaleCardPath.Value = path;
+            else if (_cardPickerIsFemale) Cfg.FemaleCardPath.Value = path;
+            else Cfg.MaleCardPath.Value = path;
 
             KKPEHeightLockPlugin.Log.LogMessage(
                 $"KKPEHeightLock: {(_cardPickerIsFemale ? "female" : "male")} card set to {path}");
