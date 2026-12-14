@@ -8,21 +8,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 导出任务的外部监视通道（Python 脚本随插件一起部署）。
-    ///
-    /// 分工：
-    ///   · 插件只负责「报进度 + 听标志」：把当前卡/总数/已完成/pid/输出目录写进
-    ///     BepInEx/config/kk_export_status.json，把队列写进 kk_export_queue.txt；
-    ///   · 点「开始导出」时插件自己拉起 watch/export_watch.py，导出结束 Python 自行退出；
-    ///   · Python 负责内存监控、任务快照、重启游戏、续导，插件不再自己判断内存。
-    ///
-    /// 指令（Python 写 kk_export_command.txt，一行 action=xxx）：
-    ///   memory_low  内存不足：插件只置标志，等当前这张录完、在卡间停手
-    ///   resume      按快照续导（snapshot=<文件>）
-    ///   cancel      立即停止
-    ///   status      让插件重写一次状态
-    /// </summary>
+    /// <summary>通过文件与 Python 监控进程交换队列、状态和命令。</summary>
     public static partial class AutoExport
     {
         private const int Protocol = 2;
@@ -72,7 +58,6 @@ namespace KKPEHeightLock
             get { return _s.ExternalStopped; }
         }
 
-        // ============================================================ 拉起 Python
         /// <summary>
         /// 开始导出时调用：启动随插件部署的 watch/export_watch.py。
         /// 已经有一个活着就跳过（游戏重启后续导时，上一轮的 Python 还在跑）。
@@ -223,7 +208,6 @@ namespace KKPEHeightLock
             catch (Exception) { return false; }
         }
 
-        // ============================================================ 命令
         /// <summary>由 LateUpdate 调用：0.4 秒读一次命令文件。</summary>
         internal static void TickExternal()
         {
@@ -362,7 +346,6 @@ namespace KKPEHeightLock
             catch (Exception) { }
         }
 
-        // ============================================================ 状态
         /// <summary>先写临时文件再覆盖，Python 不会读到半截 JSON。</summary>
         internal static void WriteStatus(string state, string reason = "")
         {

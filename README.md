@@ -8,7 +8,7 @@ Koikatsu Sunshine（KKS）CharaStudio 的插件。
 
 ## 1.自动选择多个场景卡导入和female角色卡替换
 
-1. female全局皮肤设置,读取指定路径的角色卡的body和face皮肤材质替换,不含身体贴图
+1. 全局皮肤从模板卡读取身体和脸部的 MaterialEditor 编辑记录，包括模板改动过的贴图。
 2. 去除场景卡的马赛克,辅助球,辅助阴影,静态text遮挡
 3. 选择主角色卡和次预选角色卡,若场景卡有显示的多个female,主角色卡优先替换,未指定则选择次预选角色卡
 4. timeline中隐藏后显示的角色卡替换为同一张
@@ -28,16 +28,18 @@ Koikatsu Sunshine（KKS）CharaStudio 的插件。
 4. charastudio内存增长问题,自动保存导出进度,重启游戏继续
 5. 暂停,退出
 
+批量面板分为场景卡、角色卡、全局皮肤、导出设置四页。角色卡页可开启均匀随机，全局皮肤页可检查亮度、匹配鞋内腿部材质和调整腰饰透明度。导出设置支持 0.8 倍速和 H.265，默认仍为 1 倍速、H.264。详见[导出说明](docs/EXPORT.md)。
+
 ## 3.快捷键
 
 1. o p切换场景卡的上一张下一张
-2. shift+y替换保存当前场景卡
-3. esc退出导出
+2. Ctrl+Y 备份并覆盖保存当前场景卡
+3. Esc 暂停或继续导出，暂停后可在面板停止
 4. ctrl+左键全选场景卡角色卡文件夹
 
 ## 4.开发者文档
 
-架构分层、每个源文件的职责、流程图与 SOLID 落地情况见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
+架构、导出阶段和验证步骤见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
 ### 宿主程序
 

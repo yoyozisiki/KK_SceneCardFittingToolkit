@@ -9,6 +9,18 @@ namespace KKPEHeightLock
         private static readonly Dictionary<string, string> Table =
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
+                { "固定角色灯为上限值（同时提亮暗场景）", "Set character light to the cap, including darker scenes" },
+                { "场景卡", "Scenes" },
+                { "角色卡", "Characters" },
+                { "全局皮肤", "Global skin" },
+                { "导出设置", "Export settings" },
+                { "隐藏角色复用首位角色卡", "Reuse the lead card for hidden characters" },
+                { "选择皮肤模板…", "Choose skin template…" },
+                { "录制前检查皮肤亮度并写入日志", "Log skin brightness before recording" },
+                { "鞋内独立腿部材质使用 KKLT/Skin", "Use KKLT/Skin for leg materials in shoes" },
+                { "尾巴和腰饰透明度", "Tail and waist opacity" },
+                { "0 全透明，1 保持原样", "0 transparent, 1 unchanged" },
+                { "录制速度", "Speed" },
                 { "穿", "On" },
                 { "半脱", "Half" },
                 { "脱", "Off" },
@@ -238,7 +250,7 @@ namespace KKPEHeightLock
                 { "从角色自己有的套装里随机一套", "Pick one of the outfits the card already has" },
                 // ---- v2.2.1：角色卡目录树
                 { "替换顺序", "Replace order" },
-                { "随机：每个 female 从次卡里随机挑一张", "Random: each female gets a random secondary card" },
+                { "均匀随机，每张场景只统计首张次卡", "Balanced random order. Only the first secondary card counts per scene." },
                 { "数字优先：按次卡编号 1、2、3… 依次替换", "By number: secondary cards are used in order 1, 2, 3…" },
                 { "搜索结果：", "Search: " },
                 { " 项)", " items)" },

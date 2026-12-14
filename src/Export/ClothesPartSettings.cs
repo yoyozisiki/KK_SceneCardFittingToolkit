@@ -2,13 +2,7 @@ using System;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 「各部件脱衣状态」的读写（后端）。
-    ///
-    /// 配置里存的是一串 "0,0,3,..."，界面每帧都要读；直接每帧解析再写回
-    /// 等于每帧一次磁盘 IO（ConfigEntry 一变就落盘），所以这里缓存一份，
-    /// 配置变了才重新解析。
-    /// </summary>
+    /// <summary>缓存服装部件状态，只在修改时写回配置。</summary>
     public static class ClothesPartSettings
     {
         private static int[] _values;

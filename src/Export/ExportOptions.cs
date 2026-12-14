@@ -20,7 +20,7 @@ namespace KKPEHeightLock
 
         public bool ReplaceFemale = true;
 
-        /// <summary>隐藏角色也换卡（换装卡需要）。关掉只换显示中的角色，省一半以上内存。</summary>
+        /// <summary>隐藏角色也换卡（换装卡需要）。关掉只换显示中的角色。</summary>
         public bool ReplaceHidden = true;
 
         // 体型四项：false = 取自角色卡，true = 取自场景原角色
@@ -41,6 +41,9 @@ namespace KKPEHeightLock
         /// <summary>淡入淡出时长（秒，首尾各一份）。头尾各多录这么多秒并压黑场，0 = 不做。</summary>
         public float FadeSeconds = 1f;
 
+        public float TimelineSpeed = 1f;
+        public bool AuditSkin, ShoeLegSkin, H265, FixedLight;
+        public float WaistAlpha = 1f;
         public int Fps = 60;
 
         /// <summary>切到第几套预设服装（coordinate 槽位）。-1 = 不改，-2 = 随机（只从卡里真有衣服的槽位挑）。</summary>

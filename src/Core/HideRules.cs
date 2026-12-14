@@ -6,14 +6,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 场景「隐藏什么」的规则表：去球 / 去胶囊 / 去文字遮挡 / 去码。
-    ///
-    /// 规则写在 `BepInEx/config/kk_scenecardfittingtoolkit_hide_rules.ini`，
-    /// 首次运行自动生成（内容 = 原先写死在代码里的那套），之后随便改，改完下次调用就生效
-    /// （按文件修改时间判断，不用重启游戏）。
-    /// 文件丢了/读坏了不影响导出：按内置默认规则继续跑。
-    /// </summary>
+    /// <summary>加载隐藏规则，读取失败时使用内置默认值。</summary>
     internal static class HideRules
     {
         internal const int KindPrefix = 0;
@@ -67,7 +60,6 @@ namespace KKPEHeightLock
             }
         }
 
-        // ============================================================ 对外查询
         /// <summary>道具编号（Studio 道具表 group:no）是不是要当球体藏掉。</summary>
         internal static bool IsSphereId(int group, int no)
         {
@@ -132,7 +124,6 @@ namespace KKPEHeightLock
             return false;
         }
 
-        // ============================================================ 加载
         /// <summary>
         /// 读规则文件。文件没变就直接返回（每张卡/每次点击都会调，不能每次都读盘）。
         /// </summary>
@@ -325,7 +316,6 @@ namespace KKPEHeightLock
             return v == "1" || v == "true" || v == "yes" || v == "on";
         }
 
-        // ============================================================ 默认规则
         private static Data BuildDefaults()
         {
             var d = new Data();

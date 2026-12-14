@@ -6,15 +6,7 @@ using BepInEx;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 「谁被藏了、为什么」的专用日志。
-    ///
-    /// 为什么不走 BepInEx 日志：这台机器的 `BepInEx.cfg` 里 `[Logging.Disk] Enabled = false`，
-    /// 磁盘日志整个是关的，插件写的东西根本落不了盘（也没有 LogOutput.log）。
-    /// 这里自己写一个小文件，每次去球/去遮挡/去码覆盖一次，最多 200 行。
-    ///
-    /// 文件：BepInEx/config/kk_scenecardfittingtoolkit_hide.log
-    /// </summary>
+    /// <summary>记录被隐藏的对象和命中规则。</summary>
     internal static class HideLog
     {
         private const int MaxLines = 200;

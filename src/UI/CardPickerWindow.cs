@@ -4,16 +4,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 选卡弹框（前端）：大图标 + 文件夹，和 Windows 资源管理器一个用法。
-    ///
-    /// 一个目录一屏：先摆子文件夹（图标 + 名字 + 卡片数），再摆这个目录里的卡
-    /// （缩略图 + 角色名 + 文件名）。点文件夹进去、点「← 上级」回来，顶部显示当前路径。
-    /// 数据全部来自后端的 <see cref="CardLibrary"/> / <see cref="CardPool"/>。
-    ///
-    /// 多选（次角色卡）时：点卡片 = 加入/移出，左上角数字 = 替换顺序；
-    /// 文件夹图标右上角的「+N」= 整目录加入。
-    /// </summary>
+    /// <summary>浏览角色卡目录，支持单选和次卡多选。</summary>
     public static partial class ConfigPanel
     {
         private static CardNode _cardDir;
@@ -120,7 +111,6 @@ namespace KKPEHeightLock
             GUI.DragWindow();
         }
 
-        // ---------------------------------------------------------------- 数据
         /// <summary>当前目录的可见项：文件夹在前、卡片在后（搜索时只有卡片）。</summary>
         private static void RefreshCardView()
         {
@@ -163,7 +153,6 @@ namespace KKPEHeightLock
             return null;
         }
 
-        // ---------------------------------------------------------------- 网格
         private static void DrawCardGrid(Rect view, bool multi)
         {
             GUI.Box(view, GUIContent.none, AutoExportPanel.ThemePanel);
@@ -289,7 +278,6 @@ namespace KKPEHeightLock
             GUI.Label(TileGrid.SubRect(tile), node.name, AutoExportPanel.ThemeTileSub);
         }
 
-        // ---------------------------------------------------------------- 交互
         private static void PickOrToggleCard(CardNode node, bool multi)
         {
             if (node == null) return;
@@ -305,6 +293,7 @@ namespace KKPEHeightLock
         private static void ApplyCardPick(string path)
         {
             if (_cardPickTarget == 1) CardPool.SetMain(path);
+            else if (_cardPickTarget == 3) Cfg.ExportGlobalSkinCard.Value = PathFix.ToConfig(path);
             else if (_cardPickerIsFemale) Cfg.FemaleCardPath.Value = path;
             else Cfg.MaleCardPath.Value = path;
 

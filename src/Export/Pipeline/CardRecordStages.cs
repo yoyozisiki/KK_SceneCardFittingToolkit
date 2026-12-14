@@ -5,25 +5,14 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 录制阶段 1/3：算时长、把参数写进 VideoExport。
-    ///
-    /// 限长用「帧数」模式：我们自己逐帧定位时间轴，VideoExport 只管数够帧数收尾，
-    /// 这样成片帧数和时间轴严格对齐，不会因为掉帧而变速。
-    /// </summary>
+    /// <summary>计算帧数并配置 VideoExport。</summary>
     internal sealed class TimingStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
         {
             ExportOptions o = c.Options;
 
-            // content = max(卡里的 Timeline 秒数, MinSeconds)
-            //   * 有 Timeline 且比下限长 → 按 Timeline 录
-            //   * 没 Timeline / 比下限短 → 录 MinSeconds（短卡循环补齐）
-            //
-            // Timeline 秒数优先从场景卡文件读（不用加载场景也准），读不到再问运行时插件。
-            // 只看运行时的 duration 不行：没有时间轴时它不是 0 而是默认 10 秒，
-            // 会把静态卡录成 10 秒静止画面。
+            // 空白时间轴也可能报告默认时长，先检查卡片或有效轨道。
             float minSec = Mathf.Max(0.5f, o.MinSeconds);
             float tlSec = 0f;
             string tlFrom = null;
@@ -46,29 +35,26 @@ namespace KKPEHeightLock
                 }
             }
 
-            float content = Mathf.Max(tlSec, minSec);
-            bool loop = tlSec > 0.01f && tlSec < minSec - 0.001f;
-
-            // 头尾各多录 FadeSeconds 秒（时间轴照常往前跑），录的时候用黑场压掉，
-            // 正片一秒不少、动作也不定格。
-            float pad = o.FadePad;
-            float total = content + pad;
-            int expectFrames = Mathf.Max(1, Mathf.RoundToInt(total * o.Fps));
-            string tail = (pad > 0 ? $" + 头尾各 {o.FadeSeconds:0.##}s 淡入淡出" : "")
-                        + $" = {total:0.##}s / {expectFrames} 帧";
-            if (tlSec <= 0.01f)
-                AutoExport.Log($"没有 Timeline → 按 {content:0.##}s 录" + tail);
-            else if (loop)
-                AutoExport.Log($"Timeline {tlSec:0.##}s（{tlFrom}）短于下限 {minSec:0.##}s → 循环补齐到 "
-                    + $"{content:0.##}s" + tail);
-            else
-                AutoExport.Log($"Timeline {tlSec:0.##}s（{tlFrom}）→ 正片 {content:0.##}s" + tail);
-
-            c.TimelineSeconds = tlSec;
-            c.Loop = loop;
-            c.ContentSeconds = content;
-            c.TotalSeconds = total;
-            c.ExpectFrames = expectFrames;
+            if (tlSec > 0.01f)
+            {
+                try
+                {
+                    float estimate = ScenePlayerModule.TimelineHasContent ? global::Timeline.Timeline.EstimateRealDuration() : 0f;
+                    if (estimate > 0.01f && !float.IsInfinity(estimate))
+                    {
+                        tlSec = estimate;
+                        tlFrom = "Timeline 运行时";
+                    }
+                }
+                catch (Exception e) { AutoExport.Log("使用卡片时长：" + e.Message); }
+                tlFrom += $" ×{o.TimelineSpeed:0.##}";
+            }
+            var timing = new RecordingTiming(tlSec, o.TimelineSpeed, o.Fps, minSec, o.FadePad);
+            c.Timing = timing;
+            string source = tlSec > 0.01f ? $"Timeline {timing.TimelineSeconds:0.##}s（{tlFrom}）" : "静态场景";
+            AutoExport.Log($"{source} → 正片 {timing.ContentSeconds:0.##}s"
+                + (timing.Loop ? "（循环补齐）" : "")
+                + $"，含淡入淡出 {timing.TotalSeconds:0.##}s / {timing.Frames} 帧");
 
             // 先等 VideoExport 空下来：上一张卡如果是被暂停打断的，ffmpeg 还在收尾，
             // 这时写参数/开录会被拒掉。
@@ -81,7 +67,7 @@ namespace KKPEHeightLock
             }
 
             AutoExport.SetPhase("配置 VideoExport…");
-            if (!VeCtl.Configure(o, c.SegDir, expectFrames, loop))
+            if (!VeCtl.Configure(o, c.SegDir, timing.Frames, timing.Loop))
             {
                 AutoExport.Log("[失败] VideoExport 参数写入失败，跳过这张");
                 c.Aborted = true;
@@ -98,10 +84,7 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>
-    /// 录制阶段 2/3：开录 + 逐帧驱时间轴。
-    /// 黑场必须在 Record() 之前压上：VideoExport 从按下录制那一帧就开始采。
-    /// </summary>
+    /// <summary>在首帧前设置黑场并开始采集。</summary>
     internal sealed class CaptureStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -114,13 +97,13 @@ namespace KKPEHeightLock
             string before = VeCtl.SnapshotNewestMp4(c.SegDir);
             bool rtFade = o.RealtimeFade;   // 淡入淡出在屏上做，不走 ffmpeg
             c.BeforeMp4 = before;
-            c.RealtimeFade = rtFade;
 
             // 时间轴继续保持按住，开录后才由 CaptureFrames 放行；全程不做 Seek。
             ScenePlayerModule.TimelinePause();
             AutoExport.HoldTimeline = false;
             if (rtFade) FadeOverlay.Set(1f);
 
+            float previousStep = Time.captureDeltaTime;
             VeCtl.Record();
             // 等第一帧真正被采集（避开 ffmpeg 启动抖动）
             float waitStart = Time.realtimeSinceStartup;
@@ -129,6 +112,9 @@ namespace KKPEHeightLock
                 yield return new WaitForEndOfFrame();
             if (!VeCtl.IsRecording)
             {
+                Time.captureDeltaTime = previousStep;
+                FadeOverlay.Set(0f);
+                if (o.RealtimeFx) CinemaMode.RestoreImgui();
                 AutoExport.Log("[失败] 录制没有启动（VideoExport 拒绝开始）");
                 c.Aborted = true;
                 yield break;
@@ -136,17 +122,15 @@ namespace KKPEHeightLock
 
             int fps = Mathf.Max(1, o.Fps);
             int fadeFrames = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(0f, o.FadeSeconds) * fps),
-                                         0, Mathf.Max(0, c.ExpectFrames / 2));
-            c.FadeFrames = fadeFrames;
-            AutoExport.Log($"逐帧渲染：{c.TotalSeconds:0.##}s × {fps}fps = {c.ExpectFrames} 帧"
-                + $"（正片 {c.ContentSeconds:0.##}s，时间轴 {c.TimelineSeconds:0.##}s"
-                + $"{(c.Loop ? "，循环补齐" : "")}，头尾各 {fadeFrames} 帧淡入淡出）");
+                                         0, Mathf.Max(0, c.Timing.Frames / 2));
+            AutoExport.Log($"逐帧渲染：{c.Timing.TotalSeconds:0.##}s × {fps}fps = {c.Timing.Frames} 帧"
+                + $"（正片 {c.Timing.ContentSeconds:0.##}s，时间轴 {c.Timing.TimelineSeconds:0.##}s"
+                + $"{(c.Timing.Loop ? "，循环补齐" : "")}，头尾各 {fadeFrames} 帧淡入淡出）");
 
             // 开录这一刻清掉暂停标记：等待期间按下的暂停已经在这里兑现了，
             // 之后再按 ESC 才是打断这张卡。
             AutoExport.PauseInterrupt = false;
-            IEnumerator cap = AutoExport.CaptureFrames(o, c.TimelineSeconds, c.Loop,
-                                                      c.ExpectFrames, fadeFrames, rtFade);
+            IEnumerator cap = AutoExport.CaptureFrames(o, c.Timing, fadeFrames, rtFade, previousStep);
             while (cap.MoveNext()) yield return cap.Current;
 
             if (o.RealtimeFx) CinemaMode.RestoreImgui();   // 录完立刻还原，别拖累下一张卡
@@ -163,19 +147,15 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>
-    /// 录制阶段 3/3：等 ffmpeg 收尾 → 定稿确认 → 改名成本段的最终文件。
-    /// 不跑 ffmpeg 后期：泛光/暗角由 ReShade 实时出、淡入淡出是录制时盖的黑场，
-    /// 两样都已经在画面里，重编码只会掉画质。
-    /// </summary>
+    /// <summary>等待 MP4 完整且大小稳定，再移动文件并清理帧。</summary>
     internal sealed class FinalizeStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
         {
             int gotFrames = VeCtl.CurrentFrame;
-            AutoExport.Log($"采集结束：{gotFrames} 帧（目标 {c.ExpectFrames}）");
-            if (gotFrames < c.ExpectFrames)
-                AutoExport.Log($"[警告] 少采了 {c.ExpectFrames - gotFrames} 帧，成片会比预期短"
+            AutoExport.Log($"采集结束：{gotFrames} 帧（目标 {c.Timing.Frames}）");
+            if (gotFrames < c.Timing.Frames)
+                AutoExport.Log($"[警告] 少采了 {c.Timing.Frames - gotFrames} 帧，成片会比预期短"
                     + "（通常是渲染卡住或 VideoExport 提前收尾）");
 
             // 判据是「mp4 结构完整 + 大小稳定」：VideoExport 的 _generatingVideo /
@@ -273,6 +253,12 @@ namespace KKPEHeightLock
             if (rawLen < 2048)
                 AutoExport.Log("[警告] 原始片段异常小（" + rawLen + " 字节），VideoExport 可能没正常编码");
 
+            if (!Files.IsMp4Finalized(raw, c.Options.H265))
+            {
+                AutoExport.Log("[失败] MP4 不完整或编码与设置不符，保留原始文件：" + raw);
+                c.Aborted = true;
+                yield break;
+            }
             string finalPath = Path.Combine(c.SegRoot, c.Tag + ".mp4");
             Files.TryMove(raw, finalPath);
 

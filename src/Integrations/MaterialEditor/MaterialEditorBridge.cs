@@ -6,10 +6,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 一张贴图在 MaterialEditor 编辑记录里的样子：名字 + PNG 字节 + 平铺。
-    /// hasOffset / hasScale 为 false 表示记录里没有这个值，写入时不能覆盖（否则平铺被写成 0）。
-    /// </summary>
+    /// <summary>读取和应用 MaterialEditor 材质编辑记录。</summary>
     internal class TexSnap
     {
         public string name;
@@ -330,7 +327,6 @@ namespace KKPEHeightLock
             return null;
         }
 
-        // ---------------------------------------------------------------- 本次应用的报告
         // 只是给日志用的一行摘要：换了哪些 shader、写进了哪些贴图。放在桥里边，
         // 因为写发生在 Apply 里，汇总日志由调用方打。
 

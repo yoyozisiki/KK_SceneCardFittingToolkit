@@ -12,15 +12,6 @@ namespace KKPEHeightLock
     {
         private static ExportSession _s = new ExportSession();
 
-        internal static ExportSession Session { get { return _s; } }
-
-        /// <summary>开始新一轮：整份状态换新，上一轮的标记/结果一次性丢干净。</summary>
-        private static ExportSession BeginSession(MonoBehaviour host)
-        {
-            _s = new ExportSession { Host = host };
-            return _s;
-        }
-
         public static int CurrentIndex
         {
             get { return _s.CurrentIndex; }
@@ -85,7 +76,7 @@ namespace KKPEHeightLock
 
         internal static void SetPhase(string p)
         {
-            _s.Phase = p;
+            Phase = p;
             KKPEHeightLockPlugin.Log.LogMessage("[导出] " + p);
         }
     }

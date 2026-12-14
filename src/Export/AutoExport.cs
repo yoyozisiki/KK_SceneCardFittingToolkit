@@ -6,18 +6,9 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 游戏内批量导出：逐张加载场景卡 → 替换角色/服装 → 逐帧驱时间轴录制 → 合并成一个 mp4。
-    ///
-    /// 关键设计：
-    ///   · 换场景用手动 MoveNext 驱动 Studio.LoadSceneCoroutine，避免加载协程被 Unity 掐断；
-    ///   · VideoExport 用「帧数」限长，时间轴由我们逐帧推进，渲染快慢不影响成片；
-    ///   · VideoExport 的私有字段全部反射写，不重启游戏、不改 cfg；
-    ///   · 泛光/暗角由 ReShade 实时出、淡入淡出由屏上黑场出，成片不再重编码。
-    /// </summary>
+    /// <summary>协调场景预览、逐卡录制和合并。</summary>
     public static partial class AutoExport
     {
-        // ================================================================ 状态
         // 存储体在 ExportSession（每次导出换一个），这里只是一层转发：界面读的属性名不变。
         public static bool Running
         {
@@ -265,7 +256,7 @@ namespace KKPEHeightLock
             }
 
             // 状态整份换新：上一轮的暂停标记 / 错误清单 / 日志一律不带过来
-            _s = BeginSession(host);
+            _s = new ExportSession { Host = host };
             TotalCount = opts.Scenes.Count;
             _s.SuppressGui = opts.RealtimeFx;
             WriteQueue(opts.Scenes);
@@ -311,7 +302,7 @@ namespace KKPEHeightLock
                 return false;
             }
             opts.PreviewOnly = true;
-            _s = BeginSession(host);
+            _s = new ExportSession { Host = host };
             _s.PreviewMode = true;
             _s.SuppressGui = false;     // 预览绝不隐藏界面
             CurrentIndex = 1;
@@ -369,7 +360,6 @@ namespace KKPEHeightLock
             Finish();
         }
 
-        // ============================================================ 主流程
         private static IEnumerator RunBatch(ExportOptions o)
         {
             string stamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
@@ -382,7 +372,7 @@ namespace KKPEHeightLock
             SetOutputRoots(root, segRoot);
 
             // 续导：上一次没跑完的批次里已导出的卡，这次直接跳过
-            PrepareResume(root, segRoot);
+            var resume = new ResumeManifest(root, segRoot, _s.Distribution, o.H265);
 
             Log($"==== 开始批量导出：{o.Scenes.Count} 张场景卡 ====");
             Log($"输出目录：{root}");
@@ -404,7 +394,7 @@ namespace KKPEHeightLock
             while (skinPrepRun.MoveNext()) yield return skinPrepRun.Current;
 
             // 用 while 而不是 for：被暂停打断的那张卡要原地重录，下标不能自增
-            int skipped = 0;
+            int skipped = 0, attempt = 0;
             int i = 0;
             for (; i < o.Scenes.Count; )
             {
@@ -427,7 +417,7 @@ namespace KKPEHeightLock
                 }
 
                 // 续导：这张卡上次已经导过，直接接上，不重新加载
-                string done = ResumedSegmentFor(o.Scenes[i], i + 1);
+                string done = resume.Take(o.Scenes[i], i + 1);
                 if (done != null)
                 {
                     Segments.Add(done);
@@ -446,7 +436,8 @@ namespace KKPEHeightLock
                 WriteStatus("running");
 
                 PauseInterrupt = false;
-                int attempt = 0;
+                if (attempt == 0) _s.Distribution.NextScene();
+                _s.FirstSubCard = null;
                 string outPath = null;
                 IEnumerator one = ExportOne(o, scene, segRoot, i + 1, attempt,
                     delegate(string p) { outPath = p; });
@@ -485,7 +476,8 @@ namespace KKPEHeightLock
                 if (!string.IsNullOrEmpty(outPath))
                 {
                     Segments.Add(outPath);
-                    AppendManifest(scene, outPath);
+                    resume.Append(scene, outPath, _s.FirstSubCard);
+                    _s.Distribution.Count(_s.FirstSubCard);
                     Log("片段完成：" + Path.GetFileName(outPath) + "（" + Files.Human(Files.Size(outPath)) + "）");
                 }
                 else
@@ -499,6 +491,7 @@ namespace KKPEHeightLock
                 HoldTimeline = false;
                 i++;
 
+                attempt = 0;
                 // 每张卡录完清一次资源，否则贴图/网格累积到 OOM
                 IEnumerator cleanup = CleanupAfterCard();
                 while (cleanup.MoveNext()) yield return cleanup.Current;
@@ -507,7 +500,7 @@ namespace KKPEHeightLock
             if (skipped > 0) Log($"续导：跳过 {skipped} 张上次已导出的卡");
 
             // 这一批全部处理完了 → 打个完成标记，下次续导不会拿它当"没导完的批次"
-            if (i >= o.Scenes.Count) MarkBatchComplete(segRoot);
+            if (i >= o.Scenes.Count) ResumeManifest.MarkBatchComplete(segRoot);
 
             // 收尾：合并
             if (Segments.Count == 0)
@@ -519,7 +512,7 @@ namespace KKPEHeightLock
 
             // 上次已导完、这次没勾进来的卡：按原序号补在最前面，成片顺序不乱
             List<string> mergeList = Segments;
-            List<string> leftovers = ResumedLeftovers();
+            List<string> leftovers = resume.Leftovers();
             if (leftovers.Count > 0)
             {
                 mergeList = new List<string>(leftovers.Count + Segments.Count);
@@ -533,7 +526,7 @@ namespace KKPEHeightLock
                 SetPhase("合并 " + mergeList.Count + " 段视频…");
                 string merged = Path.Combine(root, "merged_" + stamp + "_" + mergeList.Count + "scenes.mp4");
                 bool ok = false;
-                IEnumerator m = ConcatVideos(mergeList, merged, delegate(bool r) { ok = r; });
+                IEnumerator m = ConcatVideos(mergeList, merged, o.H265, delegate(bool r) { ok = r; });
                 while (m.MoveNext()) yield return m.Current;
                 if (ok)
                 {
@@ -552,7 +545,7 @@ namespace KKPEHeightLock
 
             // 保留分段 = 每段的 mp4 留着方便单独用；不保留就连 VideoExport 的临时目录一起清掉
             // 内存叫停时不删：这些片段还要给下一次续导用
-            if (mergeList.Count > 1 && o.Merge && !o.KeepSegments && !StoppedForResume)
+            if (mergeList.Count > 1 && MergedOutput != null && !o.KeepSegments)
             {
                 int removed = 0;
                 try
@@ -608,7 +601,6 @@ namespace KKPEHeightLock
 
         private static string Yn(bool b) { return b ? "开" : "关"; }
 
-
         /// <summary>
         /// 一张卡录完后的清理：Studio 换场景不会释放旧卡的贴图/网格/材质，
         /// 必须 UnloadUnusedAssets + GC，否则连做十几张就 OOM。
@@ -617,7 +609,6 @@ namespace KKPEHeightLock
         {
             // 先走一帧：Destroy 的对象在帧末才真正断开引用
             yield return null;
-
 
             AsyncOperation op = null;
             try { op = Resources.UnloadUnusedAssets(); }

@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "2.4.1";
+        public const string Version = "3.1.0";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -98,7 +98,6 @@ namespace KKPEHeightLock
                 SceneReplacer.ReplaceAllCharacters();
             }
 
-            // 场景卡：O 上一张 / P 下一张 / Ctrl+S 覆盖保存。
             // 导出中一律不响应，否则会把流水线的场景换掉。
             if (!AutoExport.Running)
             {
@@ -107,7 +106,6 @@ namespace KKPEHeightLock
                 if (Cfg.OverwriteSceneKey.Value.IsDown()) SceneSaver.OverwriteCurrent(this);
             }
 
-            // 批量导出窗口没有快捷键了，只从工具栏按钮 / 本工具箱按钮打开
         }
 
         private void LateUpdate()

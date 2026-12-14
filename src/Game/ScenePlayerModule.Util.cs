@@ -12,7 +12,6 @@ namespace KKPEHeightLock
 {
     public static partial class ScenePlayerModule
     {
-        // ============ 工具 ============
 
         /// <summary>当前场景显示名。</summary>
         public static string SceneLabel()

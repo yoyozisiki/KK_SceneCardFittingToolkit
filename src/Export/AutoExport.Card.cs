@@ -8,7 +8,6 @@ namespace KKPEHeightLock
 {
     public static partial class AutoExport
     {
-        // ======================================================== 单张场景卡
         private delegate void StringSink(string value);
 
         /// <summary>
@@ -32,8 +31,6 @@ namespace KKPEHeightLock
             if (!string.IsNullOrEmpty(c.Result)) done(c.Result);
         }
 
-
-        // ======================================================== 场景加载
         private static bool _sceneLoadFired;
 
         /// <summary>本次加载是否已经收到 KKAPI 的 SceneLoad（「卡读完了」的唯一权威信号）。</summary>

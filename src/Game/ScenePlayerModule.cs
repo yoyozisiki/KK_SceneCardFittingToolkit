@@ -25,8 +25,6 @@ namespace KKPEHeightLock
         private static System.Collections.Generic.List<Studio.OCIChar> _fssChars = new System.Collections.Generic.List<Studio.OCIChar>();
         private static int _fssIndex = -1;
 
-        // ============ 场景浏览 ============
-
         private static string _sceneSubdir = ""; // 当前场景子目录(相对 SceneDir)
 
         /// <summary>当前场景目录:固定为配置 SceneDir(+子目录),保证 ◀▶ 能在全库场景间推进;
@@ -96,7 +94,6 @@ namespace KKPEHeightLock
             });
         }
 
-
         /// <summary>加载场景文件。</summary>
         public static void LoadScene(string path)
         {
@@ -104,7 +101,7 @@ namespace KKPEHeightLock
             {
                 if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
                 KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
-                // 记下当前卡路径：覆盖保存（Ctrl+S）靠它，改完不用另存新文件
+                // 记录覆盖保存的目标路径
                 SceneSaver.NoteLoaded(path);
 
                 // 用 Studio 原生加载协程：JetPack 等插件的 VR 恢复 patch 挂在这条协程上，

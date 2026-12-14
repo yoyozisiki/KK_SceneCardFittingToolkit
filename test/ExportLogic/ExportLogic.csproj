@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net46</TargetFramework>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+    <TargetFrameworkRootPath>$(MSBuildThisFileDirectory)..\..\_refasm\</TargetFrameworkRootPath>
+    <Fx>$(SystemRoot)\Microsoft.NET\Framework64\v4.0.30319</Fx>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="mscorlib" HintPath="$(Fx)\mscorlib.dll" Private="false" />
+    <Reference Include="System" HintPath="$(Fx)\System.dll" Private="false" />
+    <Reference Include="System.Core" HintPath="$(Fx)\System.Core.dll" Private="false" />
+    <Compile Include="../../src/Export/CardDistribution.cs" />
+    <Compile Include="../../src/Export/RecordingTiming.cs" />
+    <Compile Include="../../src/Export/ResumeManifest.cs" />
+    <Compile Include="../../src/Core/FileProbe.cs" />
+  </ItemGroup>
+</Project>

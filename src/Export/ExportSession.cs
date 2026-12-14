@@ -3,18 +3,12 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 一次导出（含预览、续导）的**全部可变状态**。
-    ///
-    /// 以前这些是 AutoExport 上的一堆 static 字段，跨批次只能靠 Finish() 逐个手工清零，
-    /// 漏一个就带病进下一轮（典型：上一轮暂停标记没清，下一轮第一张卡直接判成"被打断"）。
-    /// 现在开始一次导出就 `new ExportSession()` 整个换掉，不需要记住有哪些字段。
-    ///
-    /// 界面照旧只读 `AutoExport.Xxx`（那些是转发到这里的属性），UI 不用认识这个类。
-    /// </summary>
+    /// <summary>每轮导出或预览独立的运行状态。</summary>
     internal sealed class ExportSession
     {
         // ---- 运行标志
+        internal readonly CardDistribution Distribution = new CardDistribution();
+        internal string FirstSubCard;
         public bool Running;
         public bool CancelRequested;
         public bool PreviewMode;

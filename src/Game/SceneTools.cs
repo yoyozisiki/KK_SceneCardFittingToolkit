@@ -12,11 +12,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 场景工具：去无用球体 / 去遮挡物 / 去码 / 光照与过曝处理 / male 半透明。
-    /// 直接改 Renderer 上的材质实例，不依赖 KK_MaterialEditor。
-    /// 按对象类型拆成 partial：SceneTools.Item / SceneTools.Material / SceneTools.Light。
-    /// </summary>
+    /// <summary>场景道具、材质和光照操作。</summary>
     public static partial class SceneTools
     {
         /// <summary>

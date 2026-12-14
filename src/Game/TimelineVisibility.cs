@@ -4,15 +4,7 @@ using System.Reflection;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 把 Timeline 里「显示/隐藏」轨道中、属于「该藏对象」的那些静音。
-    ///
-    /// 场景卡常见做法：部件在开头是关的，某秒之后用 objectEnabled 轨道打开（前面藏、后面显示）。
-    /// 我们的规则既然判它该藏，就不能让时间轴在片子中间把它放出来 —— 导出前把那些轨道关掉。
-    ///
-    /// 只在开录前做一次；不做逐帧兜底（录制时每帧遍历会白烧性能）。
-    /// 静音没生效时会在日志里告警，靠日志排查，不靠兜底。
-    /// </summary>
+    /// <summary>静音被隐藏道具的 objectEnabled 轨道，防止播放时重新显示。</summary>
     internal static class TimelineVisibility
     {
         /// <summary>Timeline 的对象显示通道 id。</summary>

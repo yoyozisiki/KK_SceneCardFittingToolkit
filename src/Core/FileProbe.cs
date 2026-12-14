@@ -42,7 +42,7 @@ namespace KKPEHeightLock
         ///   ③ 顺着 box 链刚好走到文件末尾。
         /// 进程名轮询、大小不变、独占打开都不可靠，所以不用。
         /// </summary>
-        internal static bool IsMp4Finalized(string path)
+        internal static bool IsMp4Finalized(string path, bool? hevc = null)
         {
             try
             {
@@ -77,7 +77,11 @@ namespace KKPEHeightLock
                             size = len - pos;      // 延伸到文件末尾
                         }
 
-                        if (type == "moov") sawMoov = true;
+                        if (type == "moov")
+                        {
+                            sawMoov = true;
+                            if (hevc.HasValue && !MatchesCodec(fs, pos + size, hevc.Value)) return false;
+                        }
                         if (type == "mdat") sawMdat = true;
                         if (size < 8) return false;
                         if (pos + size > len) return false;   // 这个 box 还没写完
@@ -89,6 +93,33 @@ namespace KKPEHeightLock
             catch (Exception) { }
             return false;
         }
+        // 只遍历 moov 的轨道和样本描述，不读取 mdat 视频数据。
+        private static bool MatchesCodec(Stream stream, long end, bool hevc, int depth = 0)
+        {
+            if (depth > 5 || end > stream.Length) return false;
+            var header = new byte[8];
+            while (stream.Position + 8 <= end)
+            {
+                long start = stream.Position;
+                if (stream.Read(header, 0, 8) != 8) return false;
+                long size = ((long)header[0] << 24) | ((long)header[1] << 16) | ((long)header[2] << 8) | header[3];
+                if (size < 8 || size > end - start) return false;
+                string type = Encoding.ASCII.GetString(header, 4, 4);
+                switch (type)
+                {
+                    case "trak": case "mdia": case "minf": case "stbl": case "stsd":
+                        if (size <= 8) return false;
+                        if (type == "stsd") stream.Position += 8;
+                        if (MatchesCodec(stream, start + size, hevc, depth + 1)) return true;
+                        break;
+                    case "hvc1": case "hev1": return hevc;
+                    case "avc1": case "avc3": return !hevc;
+                }
+                stream.Position = start + size;
+            }
+            return false;
+        }
+
         internal static void TryMove(string src, string dst)
         {
             try

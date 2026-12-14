@@ -7,13 +7,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// VideoExport 插件适配层（Adapter）。
-    ///
-    /// 它的限长/输出目录全是私有字段，这里统一反射读写；外部只需
-    /// Ready / Configure / Record / Stop / CurrentFrame，不关心字段名。
-    /// 绑不上实例时全部安全降级（Configure 返回 false）。
-    /// </summary>
+    /// <summary>绑定 VideoExport，配置录制并查询编码状态。</summary>
     internal static class VeCtl
     {
         // 只碰「录制开始时才会读到」的那几个字段，所以录之前写就行，不用重启游戏。
@@ -23,17 +17,16 @@ namespace KKPEHeightLock
                                          | BindingFlags.Public;
 
         private static object _inst;
-        private static Type _type;
         private static float _nextTry;
 
         private static FieldInfo _fLimitOn, _fLimitType, _fLimitNum, _fRealign, _fPrewarm, _fSettlePhysics;
         private static FieldInfo _fAutoVideo, _fFps, _fExportFps, _fOutFolder, _fFramesFolder;
         private static FieldInfo _fExtension, _fResize, _fResizeX, _fResizeY;
-        private static FieldInfo _fRecording, _fCurFrame, _fFrameLimit, _fGenerating, _fSelectedPlugin;
+        private static FieldInfo _fRecording, _fCurFrame, _fGenerating, _fSelectedPlugin;
         private static FieldInfo _fMp4HwAccel, _fMp4ZeroCopy, _fMp4ZeroCopyDepth, _fParallelEnc;
         private static MethodInfo _mRecord, _mStop, _mFfmpegRunning;
 
-            public static bool Ready
+        public static bool Ready
         {
             get { Tick(); return _inst != null; }
         }
@@ -106,7 +99,6 @@ namespace KKPEHeightLock
             if (fOn == null || fType == null || fNum == null) return false;
 
             _inst = inst;
-            _type = t;
             _fLimitOn = fOn; _fLimitType = fType; _fLimitNum = fNum;
             _fRealign = t.GetField("_realignTimeline", Inst);
             _fPrewarm = t.GetField("_prewarmLoopCount", Inst);
@@ -122,7 +114,6 @@ namespace KKPEHeightLock
             _fResizeY = t.GetField("_resizeY", Inst);
             _fRecording = t.GetField("_isRecording", Inst);
             _fCurFrame = t.GetField("_currentRecordingFrame", Inst);
-            _fFrameLimit = t.GetField("_recordingFrameLimit", Inst);
             _fGenerating = t.GetField("_generatingVideo", Inst);
             _fSelectedPlugin = t.GetField("_selectedPlugin", Inst);
             _fMp4HwAccel = t.GetField("_mp4HwAccel", Inst);
@@ -153,7 +144,6 @@ namespace KKPEHeightLock
                 // 直接 SetValue 会抛 "cannot be converted"；要写它里面的 Value。
                 object cur = f.GetValue(_inst);
                 Type target = f.FieldType;
-                object box = cur;
                 if (cur != null)
                 {
                     Type ct = cur.GetType();
@@ -227,23 +217,13 @@ namespace KKPEHeightLock
             if (_fFps != null) Set(_fFps, o.Fps);
             if (_fExportFps != null) Set(_fExportFps, o.Fps);
 
-            // 边采边编：帧用 stdin 直接喂给 ffmpeg，硬件编码（AMD = h264_amf）。
+            // 部分版本将硬件编码参数放在主插件上。
             if (_fMp4HwAccel != null) Set(_fMp4HwAccel, true);
             if (_fMp4ZeroCopy != null) Set(_fMp4ZeroCopy, true);
             if (_fMp4ZeroCopyDepth != null) Set(_fMp4ZeroCopyDepth, 8);
             if (_fParallelEnc != null) Set(_fParallelEnc, true);
 
-            if (_fExtension != null)
-            {
-                try
-                {
-                    Type et = _fExtension.FieldType;
-                    object cur = _fExtension.GetValue(_inst);
-                    if (cur != null && et.IsGenericType) et = et.GetGenericArguments()[0];
-                    Set(_fExtension, Enum.ToObject(et, 0));
-                }
-                catch (Exception) { }
-            }
+            if (!SelectCodec(o.H265)) return false;
 
             Set(_fOutFolder, outFolder);
             if (_fFramesFolder != null)
@@ -255,8 +235,6 @@ namespace KKPEHeightLock
                 Set(_fFramesFolder, frames);
             }
 
-            // 截图插件：KKS_Screencap 版本不匹配（每帧 MissingMethodException、帧尺寸也对不上），
-            // 所以固定走 VideoExport 内置的截图通路。
             if (_fSelectedPlugin != null)
             {
                 try { Set(_fSelectedPlugin, o.ScreenshotPluginIndex); }
@@ -275,6 +253,33 @@ namespace KKPEHeightLock
             }
 
             return true;
+        }
+
+        private static bool SelectCodec(bool hevc)
+        {
+            string name = hevc ? "H265" : "H264";
+            try
+            {
+                var extensions = _inst.GetType().GetField("_extensions", Inst)?.GetValue(_inst) as IList;
+                if (extensions == null || _fExtension == null)
+                {
+                    Set(_fExtension, 0);
+                    return !hevc;
+                }
+                object mp4 = Enum.Parse(_fExtension.FieldType, "MP4");
+                _fExtension.SetValue(_inst, mp4);
+                object extension = extensions[Convert.ToInt32(mp4)];
+                var codec = extension.GetType().GetField("_codec", Inst);
+                if (codec == null) return !hevc;
+                codec.SetValue(extension, Enum.Parse(codec.FieldType, name));
+                AutoExport.Log("[编码] MP4 / " + codec.GetValue(extension));
+                return name.Equals(codec.GetValue(extension).ToString());
+            }
+            catch (Exception e)
+            {
+                AutoExport.Log("[编码] 无法选择 " + name + "：" + e.Message);
+                return false;
+            }
         }
 
         public static void Record()

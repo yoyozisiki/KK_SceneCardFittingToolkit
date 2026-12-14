@@ -113,7 +113,8 @@ namespace KKPEHeightLock
             PickCard(true, 1);
         }
 
-        /// <summary>导出次角色卡（多选，点一下加入/移出，编号就是替换顺序）。</summary>
+        internal static void PickSkinCard() { PickCard(true, 3); }
+
         public static void PickSubCards()
         {
             PickCard(true, 2);

@@ -6,20 +6,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 摘掉「衣服部件动骨」上引用的**外部**碰撞体（场景里独立摆放的
-    /// `[J694] Dynamic Bone Collider` 这类道具）。
-    ///
-    /// 与「禁动骨」的区别：
-    ///   · 动骨组件保持 enabled，粒子照常受重力/风/运动摆动 —— 不会冻结在绑定姿势，
-    ///     所以衣服和身体不会穿模；
-    ///   · 只把 colliders 列表里不属于该角色的那一项摘掉 —— 碰撞器再也拉不到衣服骨骼；
-    ///   · 角色自己的碰撞体（挂在身体/胸/臀上的）原样保留，衣服照旧被身体挡住；
-    ///   · 只碰 `objClothes` 子树，male、头发、饰品一条都不动。
-    ///
-    /// 摘掉后按动骨版本重建粒子（Ver01 `SetupParticles` / Ver02 `InitLocalPosition`，
-    /// 再统一 `ResetParticlesPosition`），让衣服回到与 body 贴合的初始姿态。
-    /// </summary>
+    /// <summary>仅从服装动骨移除角色外部的碰撞体引用。</summary>
     internal static class ClothColliderDetach
     {
         private const BindingFlags Inst =

@@ -38,7 +38,7 @@ namespace KKPEHeightLock
         // 游戏内选卡窗口状态（绘制在 CardPickerWindow.cs，数据来自后端的 CardLibrary）
         private static bool _cardPickerVisible;
         private static bool _cardPickerIsFemale;
-        /// <summary>选卡结果写给谁：0 = 场景替换的配置，1 = 导出主卡，2 = 导出次卡（多选）。</summary>
+        /// <summary>选卡结果写给谁：0 = 场景替换的配置，1 = 导出主卡，2 = 导出次卡（多选），3 = 皮肤模板。</summary>
         private static int _cardPickTarget;
         private static Rect _cardPickerRect = new Rect(140, 60, 900, 660);
 

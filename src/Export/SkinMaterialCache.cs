@@ -21,8 +21,6 @@ namespace KKPEHeightLock
         private static List<MatSnap> _cache;
         private static string _cacheKey;
 
-        // ======================================================== 缓存路径
-
         public static string CachePathFor(string cardPath)
         {
             try
@@ -52,8 +50,6 @@ namespace KKPEHeightLock
             }
             catch (Exception) { return false; }
         }
-
-        // ======================================================== 提取（协程）
 
         /// <summary>确保缓存存在：第一次临时加载模板卡把材质存盘，之后直接返回。</summary>
         public static IEnumerator EnsureCache(string cardPath)
@@ -185,8 +181,6 @@ namespace KKPEHeightLock
             return null;
         }
 
-        // ======================================================== 存 / 读
-
         private static void Save(string cardPath, List<MatSnap> snaps)
         {
             var path = CachePathFor(cardPath);
@@ -304,8 +298,6 @@ namespace KKPEHeightLock
             }
         }
 
-        // ======================================================== 应用
-
         /// <summary>
         /// 把缓存的皮肤材质应用到场景里所有 female。reapply=true 时跳过重建材质那几步，
         /// 只重写数值（用于隔帧补最后一笔，压过 ME 持久化材质的重建）。
@@ -313,10 +305,11 @@ namespace KKPEHeightLock
         public static void ApplyToAll(string cardPath, bool reapply = false)
         {
             if (string.IsNullOrEmpty(cardPath)) return;
-            if (_cache == null || _cacheKey != cardPath)
+            string cacheKey = CachePathFor(cardPath);
+            if (_cache == null || _cacheKey != cacheKey)
             {
                 _cache = Load(cardPath);
-                _cacheKey = cardPath;
+                _cacheKey = cacheKey;
             }
             if (_cache == null || _cache.Count == 0)
             {
@@ -335,16 +328,10 @@ namespace KKPEHeightLock
                 if (oc == null || oc.sex != 1 || oc.charInfo == null) continue;
                 try
                 {
-                    var body = AutoExport.BodySnap.Capture(oc);
-
                     if (!reapply)
                     {
-                        // 顺序很重要：先让角色把材质刷成自己的、铺好身体/脸基础材质，再写快照。
-                        // 这三步都会重建材质，放在写快照之后就会把改动盖回去。
-                        //
-                        // noChangeHead 必须是 true：Reload 会顺手重建整颗头（FaceBlendShape 重造），
-                        // 口型/表情的 openRate 不会回填，Timeline 的表情轨也会指向旧组件。
-                        // 关掉重建头，只刷身体/脸的贴图，脸部基础材质由下面的 SetFaceBaseMaterial 负责。
+                        var body = AutoExport.BodySnap.Capture(oc);
+                        // 保留头部，避免 Timeline 表情轨丢失 FaceBlendShape 引用。
                         oc.charInfo.ReloadNoAsync(true, true, true, false);
                         if (body != null) AutoExport.BodySnap.RestoreAll(oc, body);
 
@@ -402,13 +389,11 @@ namespace KKPEHeightLock
             mat.shader = sh;
         }
 
-        // ======================================================== 小工具
-
         /// <summary>
         /// 只认 cf_m_ 后面那个英文词正好是 body / face 的材质：
         /// cf_m_body、cf_m_body_00、cf_m_body00 → body；cf_m_bodyteights（连裤袜）→ 不是。
         /// </summary>
-        private static string SkinBase(string matName)
+        internal static string SkinBase(string matName)
         {
             string n = CleanName(matName).ToLowerInvariant();
             string word = MatKind(n);

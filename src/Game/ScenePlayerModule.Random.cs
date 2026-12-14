@@ -12,7 +12,6 @@ namespace KKPEHeightLock
 {
     public static partial class ScenePlayerModule
     {
-        // ============ 随机替换角色 ============
 
         private static string _rndFemaleSubdir = "";
         private static string _rndMaleSubdir = "";

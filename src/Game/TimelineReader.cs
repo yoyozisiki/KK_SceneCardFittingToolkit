@@ -51,7 +51,6 @@ namespace KKPEHeightLock
         private const int TailScan = 12 * 1024 * 1024;  // 先只读尾部这么多
         private const int NearScan = 2 * 1024 * 1024;   // 先试 2MB，命中率很高
 
-        // ---------------------------------------------------------------- 缓存
         // 列表里滚动时会反复问同一张卡的时长，缓存住避免重复读盘。
         private static readonly Dictionary<string, Info> Cache = new Dictionary<string, Info>();
         // 同一张卡也会被反复问「哪些角色会被 timeline 取消隐藏」，同样缓存。
@@ -103,12 +102,8 @@ namespace KKPEHeightLock
             }
         }
 
-        // ---------------------------------------------------------------- 取消隐藏的对象
         /// <summary>
-        /// 读一张卡里「会被 Timeline 取消隐藏」的对象编号集合，没有时间轴返回空集合。
-        /// Timeline 靠 objectEnabled 通道写 treeNodeObject.visible，出现过 true 关键帧
-        /// 就说明播放中会显示 —— 这类隐藏角色和上一个显示角色是前后关系（同一人的下一套造型）。
-        /// 结果会缓存。
+        /// 缓存 objectEnabled 轨道中出现过 true 关键帧的对象编号。
         /// </summary>
         public static HashSet<int> ReadRevealedObjects(string path)
         {
@@ -249,7 +244,6 @@ namespace KKPEHeightLock
             return shorter;
         }
 
-        // ---------------------------------------------------------------- 解析
         private static Info ParseBytes(byte[] data)
         {
             int start = 0;

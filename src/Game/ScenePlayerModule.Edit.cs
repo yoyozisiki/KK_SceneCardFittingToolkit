@@ -12,7 +12,6 @@ namespace KKPEHeightLock
 {
     public static partial class ScenePlayerModule
     {
-        // ============ 角色快速编辑 ============
 
         /// <summary>设置单个服装部件状态(0=穿 1=半脱 2=脱)。部件序:0上衣1下衣2内衣3内裤4泳衣上5泳衣下6泳衣上2 7泳衣下2 8裤袜9连裤袜10袜11鞋</summary>
         public static void SetClothesPart(Studio.OCIChar chara, int part, int state)

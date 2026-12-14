@@ -6,23 +6,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 存卡 / 出片前把 BP（BetterPenetration）的 Auto-Target 刷一遍。
-    ///
-    /// BP 把它存在角色卡的扩展数据里（键 "DanAutoTarget"，0 = Off，1 = 第二项）。
-    /// 换人、换卡、重载角色之后它会退回 Off；而 Off 时 CheckAutoTarget 第一步就 return，
-    /// 不会自愈 —— 部件停在默认姿态（朝里）。
-    ///
-    /// 光调一次 CheckAutoTarget 没用，有两道坎：
-    ///   1. 它只在「距尖端 2 × 基础长度」（几厘米）内找目标，够不着就 return，
-    ///      所以调用前把 DanAgent.m_baseDanLength 临时放大，调用完还原；
-    ///   2. 它认为「已经绑在同一个目标上」时直接 return —— 换人后那份绑定其实已经失效。
-    ///      所以照手动切换的做法：先切到第 3、第 4 项，再切回目标项，每次切换后都让它重新挑；
-    ///      切回来之前把 danEntryConstraint/danEndConstraint 清空，逼它真正重建。
-    ///
-    /// 最后把新值写回角色卡扩展数据（BP 自己存卡时写的那份），否则之后任何一次角色重载
-    /// 都会从卡里读回旧值。只处理 male；非 BP 部件（没有目标子骨）跳过，不改数值。
-    /// </summary>
+    /// <summary>在录制或保存前刷新 BP 的目标绑定。</summary>
     internal static class BpAutoTarget
     {
         /// <summary>下拉里的 "Off"。</summary>

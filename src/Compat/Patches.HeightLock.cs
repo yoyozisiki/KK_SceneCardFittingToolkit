@@ -132,7 +132,6 @@ namespace KKPEHeightLock
                     // 已在 dirty 列表 → KKPE 每帧强制写回记录值,已锁定。
                     // 若用户手动调整过(KKPE 会更新 TransformData.scale),同步锁定基准。
                     // 注意:KK/KKS 的 EditableValue<T> 属性名不一定叫 hasValue,
-                    // 取不到就跳过同步 —— 以前直接 .GetValue 会每帧抛 NRE 刷日志。
                     var td = _dirtyBonesGetItem.Invoke(dirtyBones, new object[] { bone.gameObject });
                     if (td != null && _transformDataScaleField != null && _editableValueValue != null)
                     {

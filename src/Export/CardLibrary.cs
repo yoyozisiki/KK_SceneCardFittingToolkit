@@ -108,7 +108,6 @@ namespace KKPEHeightLock
                 for (int i = 0; i < files.Length; i++)
                 {
                     // 单张卡出问题（路径怪、文件被独占）不能让整次扫描中断 ——
-                    // 之前这里一抛就只剩前面几十张，界面表现为「卡突然少了一大半」。
                     try
                     {
                         string full = Path.GetFullPath(files[i]);
@@ -147,7 +146,6 @@ namespace KKPEHeightLock
 
             KKPEHeightLockPlugin.Log.LogMessage($"[角色卡库] {(female ? "女" : "男")}卡：{_cardCount} 张");
         }
-
 
         /// <summary>
         /// full 相对 root 的相对路径（统一 "/"）。分隔符混用、大小写不同都能对上；

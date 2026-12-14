@@ -13,7 +13,7 @@ namespace KKPEHeightLock
         private const float BarH = 78f;      // 底栏固定高度
 
         private static bool _visible;
-        private static Rect _rect = new Rect(80, 24, 1380, 1072);   // 默认开高一点：右栏设置一屏放得下
+        private static Rect _rect = new Rect(80, 24, 1060, 840);
         private static bool _rectInit;
         private static Vector2 _logScroll;
 
@@ -71,31 +71,34 @@ namespace KKPEHeightLock
             DrawPopup();   // 浮层要在主窗口之后画才盖得住
         }
 
+        private static readonly string[] Tabs = { "场景卡", "角色卡", "全局皮肤", "导出设置" };
+        private static int _tab, _pendingTab;
+
         private static void DrawWindow(int id)
         {
+            if (Event.current.type == EventType.Layout) _tab = _pendingTab;
             if (AutoExport.Running)
             {
                 Guard("运行状态", DrawRunning);
             }
             else
             {
-                float bodyH = _rect.height - BarH;
-                float colW = _rect.width - 588f;
-
-                GUILayout.BeginHorizontal(GUILayout.Height(bodyH));
-                GUILayout.BeginVertical(GUILayout.Width(colW), GUILayout.Height(bodyH));
-                Guard("左栏", delegate { DrawSceneColumn(bodyH, colW); });
-                GUILayout.EndVertical();
-
-                GUILayout.Space(10);
-
-                GUILayout.BeginVertical(GUILayout.Width(556), GUILayout.Height(bodyH));
-                Guard("右栏", delegate { DrawRightColumn(bodyH); });
-                GUILayout.EndVertical();
+                float bodyH = _rect.height - BarH - 72f;
+                float width = _rect.width - 24f;
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < Tabs.Length; i++)
+                {
+                    int tab = i;
+                    DrawSegButton(L10n.T(Tabs[i]), _tab == i, width / Tabs.Length - 6f,
+                        delegate { _pendingTab = tab; _popupOpen = false; GUI.FocusControl(null); });
+                }
                 GUILayout.EndHorizontal();
+                GUILayout.Space(6);
+                GUILayout.BeginVertical(GUILayout.Width(width), GUILayout.Height(bodyH));
+                if (_tab == 0) Guard(Tabs[0], delegate { DrawSceneColumn(bodyH, width); });
+                else Guard(Tabs[_tab], delegate { DrawSettings(bodyH); });
+                GUILayout.EndVertical();
 
-                // 底栏铺一层实心底再画控件，上层内容就算漏出来也盖得住。
-                // 控件全部用绝对坐标，不进 BeginArea —— 实测 BeginArea 里的控件点不动。
                 GUI.DrawTexture(new Rect(0f, _rect.height - BarH + 2f, _rect.width, BarH - 6f),
                     _texPanel);
                 Guard("底栏", DrawBottomBar);

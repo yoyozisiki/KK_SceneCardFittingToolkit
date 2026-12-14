@@ -14,7 +14,6 @@ namespace KKPEHeightLock
     /// </summary>
     internal static class CinemaMode
     {
-        // ================================================== 导出期的「清场」模式
         // ReShade 抓的是 present 之后的最终画面，任何插件画在屏上的东西都会进视频，
         // 所以导出期间要把 uGUI / IMGUI / 控制台窗口全部收掉，只留游戏画面。
 

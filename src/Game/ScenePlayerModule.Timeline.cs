@@ -12,7 +12,6 @@ namespace KKPEHeightLock
 {
     public static partial class ScenePlayerModule
     {
-        // ============ Timeline 控制 ============
 
         public static bool TimelinePlaying { get { try { return Timeline.Timeline.isPlaying; } catch (Exception) { return false; } } }
         public static float TimelineDuration { get { try { return Timeline.Timeline.duration; } catch (Exception) { return 0f; } } }

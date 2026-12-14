@@ -5,21 +5,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 去掉工作室「System → 画面效果 → 泛光（Bloom）」。
-    ///
-    /// 泛光不是材质，是挂在主相机上的后处理：
-    ///   · `CameraEffector`（相机上的效果总控）持有 `bloomAndFlares`，
-    ///     也就是 UnityStandardAssets 那套 `BloomAndFlares`；
-    ///   · 菜单里的滑条改的是它的 `bloomIntensity` 一类的数值。
-    ///
-    /// 所以这里做三件事，任一条生效就看不见泛光了：
-    ///   1. `CameraEffector.useBloom = false`（有就设）
-    ///   2. `bloomAndFlares.enabled = false`（整个组件停掉）
-    ///   3. 它的 bloom 数值全清零（组件被别的东西又打开时还有一道保险）
-    ///
-    /// 只动相机上的效果组件，不碰场景灯光、不碰 ReShade。
-    /// </summary>
+    /// <summary>关闭工作室和相机上的 Bloom 效果。</summary>
     public static partial class SceneTools
     {
         private const BindingFlags Inst =

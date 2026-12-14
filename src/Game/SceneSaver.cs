@@ -7,18 +7,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 覆盖保存当前场景卡。
-    ///
-    /// 游戏自己的存档流程就三步（Studio 的 Save 窗口背后也是这套）：
-    ///   1. 每个对象 OnSavePreprocessing()，把运行时状态写回 OCI
-    ///      （骨骼/关键帧、Timeline、KKPE 改动都在这里落盘）；
-    ///   2. sceneInfo.cameraSaveData = cameraCtrl.Export()，相机状态和缩略图取景；
-    ///   3. sceneInfo.Save(全路径 .png) —— 传已存在的路径就是覆盖，不弹窗口。
-    ///
-    /// 注意：场景数据是塞在 PNG 的 tEXt 数据块里的，必须走 Save()，
-    /// 不能自己拼 PNG 字节写盘。
-    /// </summary>
+    /// <summary>备份当前场景并覆盖保存。</summary>
     public static class SceneSaver
     {
         /// <summary>最近一次加载（或被游戏加载）的场景卡全路径。</summary>

@@ -8,25 +8,17 @@ namespace KKPEHeightLock
 {
     public static partial class AutoExport
     {
-        /// <summary>
-        /// 逐帧出片：把时间轴放出来，让它按 Time.captureFramerate 的固定步长往前走，
-        /// VideoExport 每渲染一帧采一帧。
-        ///
-        /// 录制过程中不碰时间轴（唯一例外是短卡循环回绕）—— 每帧 Seek 会把骨骼摆到绝对
-        /// 位置，动态骨骼惯性归零，表现就是头发炸开。头尾淡入淡出只盖黑场，时间轴照常走。
-        /// </summary>
-        internal static IEnumerator CaptureFrames(ExportOptions o, float tlSec, bool loop,
-                                                 int totalFrames, int fadeFrames, bool rtFade)
+        // 仅在短卡循环时 Seek，保留动骨惯性。
+        internal static IEnumerator CaptureFrames(ExportOptions o, RecordingTiming timing,
+                                                  int fadeFrames, bool rtFade, float previousStep)
         {
-            int fps = Mathf.Max(1, o.Fps);
-
-            // 把 deltaTime 钉死成 1/fps：物理、动骨、表情插值都按固定步长走，
-            // 渲染快慢不再影响画面内容。
+            int totalFrames = timing.Frames;
             float oldScale = Time.timeScale;
             int oldTarget = Application.targetFrameRate;
             int oldVSync = QualitySettings.vSyncCount;
-            Time.captureFramerate = fps;
-            Time.timeScale = 1f;
+            // 改变模拟步长，保留卡片的 timeScale 轨道和编码帧率。
+            Time.captureDeltaTime = timing.Step;
+            if (oldScale <= 0.0001f) Time.timeScale = 1f;
             if (o.UncapFps)
             {
                 Application.targetFrameRate = -1;
@@ -36,11 +28,11 @@ namespace KKPEHeightLock
             try
             {
                 // 开录前已经 Seek(0) + Pause 过，这里只负责放行
-                if (tlSec > 0.01f) ScenePlayerModule.TimelinePlay();
+                if (timing.TimelineSeconds > 0f) ScenePlayerModule.TimelinePlay();
 
                 // 循环判据用时间轴自己的原始 duration / playbackTime（和 TL LOOP 一致）
                 float dur = 0f;
-                if (loop)
+                if (timing.Loop)
                 {
                     try { dur = ScenePlayerModule.TimelineDuration; } catch (Exception) { }
                 }
@@ -48,16 +40,14 @@ namespace KKPEHeightLock
                 for (int i = 0; i < totalFrames; i++)
                 {
                     // 暂停：立刻收尾。ffmpeg 管道接不回去，上层会把这段半成品丢掉重录
-                    if (Paused)
+                    if (Paused || CancelRequested)
                     {
                         PauseInterrupt = true;
                         Log($"暂停在 {i}/{totalFrames} 帧，这张卡将重录");
                         break;
                     }
 
-                    // 短卡循环：播到末尾就回 0 重来。判据和旧脚本的 TL LOOP 完全相同
-                    // （!isPlaying，或 playbackTime 已经到 duration - 0.02）。
-                    if (loop && dur > 0.05f)
+                    if (timing.Loop && dur > 0.05f)
                     {
                         if (!ScenePlayerModule.TimelinePlaying
                             || ScenePlayerModule.TimelineTime >= dur - 0.02f)
@@ -98,7 +88,7 @@ namespace KKPEHeightLock
             finally
             {
                 // 这几项是全进程共享的，必须还原，否则录完之后整个 Studio 都不对劲
-                Time.captureFramerate = 0;
+                Time.captureDeltaTime = previousStep;
                 Time.timeScale = oldScale;
                 Application.targetFrameRate = oldTarget;
                 QualitySettings.vSyncCount = oldVSync;

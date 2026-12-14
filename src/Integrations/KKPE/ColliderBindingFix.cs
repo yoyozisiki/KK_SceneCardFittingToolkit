@@ -5,14 +5,7 @@ using HarmonyLib;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 关掉 KKPE 每个 Dynamic Bone Collider 的「Enable New Dynamic Bones」。
-    ///
-    /// 开关开着时，换人后新出现的动骨会被自动登记进碰撞体影响列表，
-    /// 饰品头发的骨链瞬间变成碰撞对象 → 被吸进脸/身体。
-    /// 字段：HSPE.AMModules.CollidersEditor._addNewDynamicBonesAsDefault。
-    /// 必须在 ChangeChara 之前关，否则新骨骼已经登记进去了。
-    /// </summary>
+    /// <summary>换人前关闭 KKPE 自动绑定新动骨。</summary>
     internal static class ColliderBindingFix
     {
         /// <summary>关掉所有碰撞体的「自动吸附新动骨」，返回改动的碰撞体个数。</summary>

@@ -5,10 +5,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 准备阶段 1/6：把场景卡读进 Studio，并让画面停住等我们处理。
-    /// 加载期间必须按住时间轴（见内联注释），这是整条流水线最容易踩坑的一步。
-    /// </summary>
+    /// <summary>加载场景，保持时间轴暂停。</summary>
     internal sealed class LoadCardStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -61,10 +58,7 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>
-    /// 准备阶段 2/6：换人 + 换装。
-    /// 先压角色光照（材质要被全局皮肤换掉才需要防过曝），再按性别换角色。
-    /// </summary>
+    /// <summary>限制角色灯亮度并替换角色。</summary>
     internal sealed class ReplaceCharactersStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -77,21 +71,18 @@ namespace KKPEHeightLock
             if (c.ClampLight)
             {
                 AutoExport.SetPhase("限制角色光照…");
-                try { SceneTools.ClampCharacterLighting(o.ClampCharLight); }
+                try { SceneTools.SetCharacterLight(o.ClampCharLight, o.FixedLight); }
                 catch (Exception e) { AutoExport.Log("角色光照封顶失败：" + e.Message); }
                 yield return null;
             }
 
-            // 主卡换第一个显示角色，其余显示角色按次卡列表；隐藏角色一律用主卡。
-            // 前后关系靠这个集合识别，替换和服装都用它（TimelineReader 有缓存）。
-            c.Revealed = TimelineReader.ReadRevealedObjects(c.ScenePath);
             bool hasMain = !string.IsNullOrEmpty(o.FemaleCard);
             bool hasSubs = o.SubCards != null && o.SubCards.Count > 0;
             if (o.ReplaceFemale && (hasMain || hasSubs))
             {
                 AutoExport.SetPhase("替换 female：主卡 " + (hasMain ? AutoExport.NameOf(o.FemaleCard, false) : "（无）")
                     + " / 次卡 " + (hasSubs ? o.SubCards.Count + " 张" : "（无）"));
-                IEnumerator rep = AutoExport.ReplaceFemale(o, c.Revealed);
+                IEnumerator rep = AutoExport.ReplaceFemale(o, c.ScenePath);
                 while (rep.MoveNext()) yield return rep.Current;
                 c.DidReplace = true;
             }
@@ -105,7 +96,7 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>准备阶段 3/6：服装预设 + 部件三态（放在换人之后，体型已落定，所以先存后还）。</summary>
+    /// <summary>应用服装预设和部件状态。</summary>
     internal sealed class ClothesStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -118,13 +109,7 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>
-    /// 准备阶段 4/6：应用时间轴姿态 + 关掉 KKPE 的「自动吸附新动骨」。
-    ///
-    /// 顺序：换人、体型、服装、饰品每一项都会重建网格或改骨骼，所以姿态必须放最后。
-    /// ChangeChara 返回时骨架是角色卡的默认姿态，直接开录的话 Play 那一下骨骼瞬移到
-    /// 时间轴姿态，动态骨骼惯性会炸开。
-    /// </summary>
+    /// <summary>应用起始姿态并清理服装碰撞体引用。</summary>
     internal sealed class PoseStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -162,12 +147,7 @@ namespace KKPEHeightLock
         private static string Yn(bool b) { return b ? "开" : "关"; }
     }
 
-    /// <summary>
-    /// 准备阶段 4b/6：裙子/腿穿模 —— 放大角色自身的骨盆/大腿/小腿碰撞体半径。
-    ///
-    /// 放在姿态之后：换人、体型、换装都已落定，碰撞体该多大就多大；再往后才是等物理稳定，
-    /// 裙摆有足够时间被新的半径推开。倍率 1.0 = 完全不碰。
-    /// </summary>
+    /// <summary>调整角色腿部碰撞体半径。</summary>
     internal sealed class SkirtColliderStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -191,10 +171,7 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>
-    /// 准备阶段 5/6：场景级清场 —— 去球、去码、去遮挡物、再压一次灯、抑过曝、male 半透明。
-    /// 顺序不能乱：换 shader 会重置材质状态，去码必须在前、male 透明必须靠后。
-    /// </summary>
+    /// <summary>清理场景并静音被隐藏对象的显隐轨道。</summary>
     internal sealed class SceneCleanupStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -235,12 +212,11 @@ namespace KKPEHeightLock
                 yield return null;
             }
 
-            // 换人/换装后 CameraLightCtrl 会 Reflect() 把场景里保存的光照重新应用，
-            // 之前压下去的值会被盖回 1.2 那种。
+            // 换装可能重新应用场景中的灯光。
             if (c.ClampLight)
             {
                 AutoExport.SetPhase("再次限制角色光照…");
-                try { SceneTools.ClampCharacterLighting(o.ClampCharLight); }
+                try { SceneTools.SetCharacterLight(o.ClampCharLight, o.FixedLight); }
                 catch (Exception e) { AutoExport.Log("角色光照再次封顶失败：" + e.Message); }
                 yield return null;
             }
@@ -289,13 +265,7 @@ namespace KKPEHeightLock
         }
     }
 
-    /// <summary>
-    /// 准备阶段 6/6：全局皮肤 + 物理稳定 + 收尾补一笔皮肤。
-    ///
-    /// 皮肤必须放在所有角色/材质操作的最后：换人、换装、光照、过曝、male 半透明都会重建
-    /// 或改写材质，写在前面的会被盖回去。而 ReloadNoAsync / MaterialEditor 的持久化材质
-    /// 还会在后续帧再重建一次，所以隔两帧补写、等完物理稳定再补写。
-    /// </summary>
+    /// <summary>应用皮肤，等待物理稳定，恢复景深并刷新 BP。</summary>
     internal sealed class SkinStage : ICardStage
     {
         public IEnumerator Run(CardContext c)
@@ -344,14 +314,7 @@ namespace KKPEHeightLock
                 yield return null;
             }
 
-            // 放到最后：上面每一次换人/换材质（ReloadNoAsync）都会让 BP 从卡数据里重读
-            // Auto-Target，早刷会被覆盖回 Off。刷完留几帧让节点约束把骨骼拖到位。
-            // 景深先还原：BP 的刷新要按当前画面判断，焦距不对会让选中目标偏。
-            if (c.Dof.Ok)
-            {
-                try { PostProcessingDof.Apply(c.Dof); }
-                catch (Exception e) { AutoExport.Log("[后期] 还原景深失败：" + e.Message); }
-            }
+            PostProcessingDof.Apply(c.Dof);
             if (BpAutoTarget.Available)
             {
                 AutoExport.SetPhase("刷新 Auto-Target…");
@@ -372,7 +335,16 @@ namespace KKPEHeightLock
                 for (int f = 0; f < 4; f++) yield return null;
             }
 
-            // 预览到此为止：替换/换装/姿态/碰撞体/去码都做完了，直接交回画面。
+            if (c.ClampLight && o.FixedLight) SceneTools.SetCharacterLight(o.ClampCharLight, true);
+            try { SceneTools.ApplyOutfitMaterials(o); }
+            catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }
+            if (o.AuditSkin)
+            {
+                yield return new WaitForEndOfFrame();
+                try { SkinExposure.Check(c.ScenePath); }
+                catch (Exception e) { AutoExport.Log("[肤色] 无法采样：" + e.Message); }
+            }
+
             if (o.PreviewOnly)
             {
                 AutoExport.HoldTimeline = false;            // 放开时间轴，用户可以自己播着看

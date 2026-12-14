@@ -70,11 +70,7 @@ namespace KKPEHeightLock
             return list;
         }
 
-        /// <summary>
-        /// 强制显示命中 [KeepVisible] 的对象（连被关掉的父级文件夹一起打开）。
-        /// 放在清场最后一步：它要盖过「去码/去球」和「卡里作者存成隐藏」两种来源。
-        /// 返回真正被打开的对象数。
-        /// </summary>
+        /// <summary>按 KeepVisible 显示道具，仅在 open_parent 开启时展开父级。</summary>
         public static int KeepVisibleObjects()
         {
             int shown = 0;

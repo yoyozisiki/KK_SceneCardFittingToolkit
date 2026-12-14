@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>右栏：替换角色卡 + 导出设置。</summary>
+    /// <summary>角色卡、全局皮肤和导出设置页。</summary>
     public static partial class AutoExportPanel
     {
         // 0~3 对上 CoordinateType 的私服/泳装/睡衣/浴衣，4~6 是 mod 扩出来的槽位。
@@ -55,24 +55,35 @@ namespace KKPEHeightLock
                 onClick();
             GUI.backgroundColor = oldBg;
         }
-
-        private static Vector2 _setScroll;
+        private static readonly Vector2[] Scroll = new Vector2[4];
         private static Texture2D _previewTex;
         private static string _previewPath;
-        private static float _cardH;    // 角色卡区高度
 
-        private static void DrawRightColumn(float bodyH)
+        private static void DrawSettings(float height)
         {
-            // ---- 角色卡（主角色卡 1 张 + 次角色卡多张）
             GUILayout.BeginVertical(_panel);
+            Scroll[_tab] = GUILayout.BeginScrollView(Scroll[_tab], false, true,
+                GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, GUILayout.Height(height - 16f));
+            if (_tab == 1) DrawCharacters();
+            else if (_tab == 2) DrawSkin();
+            else DrawExport();
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+
+            // Studio 相机可能先收到滚轮事件，每帧只在重绘时补读一次。
+            if (!_popupOpen && Event.current.type == EventType.Repaint &&
+                new Rect(8, 60, _rect.width - 16, height).Contains(Event.current.mousePosition))
+                Scroll[_tab].y = Mathf.Max(0, Scroll[_tab].y - Input.mouseScrollDelta.y * 40);
+        }
+
+        private static void DrawCharacters()
+        {
             GUILayout.Label(L10n.T("替换角色卡"), _section);
-            Rect lblRect = GUILayoutUtility.GetLastRect();
             GUILayout.Space(4);
 
             string card = CardPool.Main;
             var subs = CardPool.Subs;
 
-            // ---------- 主角色卡
             GUILayout.BeginHorizontal();
             DrawCardPreview();
             GUILayout.Space(8);
@@ -99,7 +110,6 @@ namespace KKPEHeightLock
             GUILayout.Space(6);
             HLine();
 
-            // ---------- 次角色卡：多选列表，编号就是替换顺序
             GUILayout.Label(L10n.T("次角色卡") + "  (" + subs.Count + ")", _labelBold);
 
             // 替换顺序：两个分段按钮，当前生效的高亮 —— 用下拉框太不显眼，容易以为没做
@@ -112,7 +122,7 @@ namespace KKPEHeightLock
             GUILayout.EndHorizontal();
 
             GUILayout.Label(CardPool.RandomOrder
-                ? L10n.T("随机：每个 female 从次卡里随机挑一张")
+                ? L10n.T("均匀随机，每张场景只统计首张次卡")
                 : L10n.T("数字优先：按次卡编号 1、2、3… 依次替换"), _labelSm);
 
             GUILayout.Label(SubCardsPreview(), _labelSm);
@@ -129,72 +139,8 @@ namespace KKPEHeightLock
             Cfg.ExportReplaceFemale.Value = GUILayout.Toggle(
                 Cfg.ExportReplaceFemale.Value,
                 L10n.T("  替换所有 female（保留 male）"), _toggle, GUILayout.Height(28));
-            Rect dynRect = GUILayoutUtility.GetLastRect();
-            GUILayout.EndVertical();
-            // 角色卡区高度 = 从标题顶部到 toggle 底边 + 面板上下内边距 8 + 与下面的 8 间隙
-            if (lblRect.height > 1f && dynRect.height > 1f && dynRect.yMax > lblRect.y)
-                _cardH = dynRect.yMax - lblRect.y + 16f;
-
-            GUILayout.Space(8);
-
-            // ---- 导出设置（不再单独占一行标题，直接是设置项滚动区）
-            GUILayout.BeginVertical(_panel, GUILayout.ExpandHeight(true));
-
-            // 滚动区高度 = 右栏总高 - 角色卡区实际高度 - 间隙。
-            // 以前写死 `bodyH-244`：角色卡区一变高（换行 / 缩放 / 多语言 / 预览图）
-            // 就算不准，滚动视口伸到底栏下面 —— 最后那行（合并 / 保留分段）
-            // 永远被底栏盖住。现在量角色卡区的真实高度，不猜；首帧没量到就先用经验值。
-            float cardH = _cardH > 60f ? _cardH : 200f;
-            float setH = Mathf.Max(160f, bodyH - cardH - 12f);
-
-            _setScroll = GUILayout.BeginScrollView(_setScroll, false, true,
-                GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none,
-                GUILayout.Height(setH));
-
-            // 语言也跟着滚：以前它钉在滚动区外面，列表一长就它不跟着走
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("语言"), _label, GUILayout.Width(72));
-            Dropdown("lang", 150f, L10n.LanguageNames,
-                Mathf.Clamp((int)Cfg.UiLanguage.Value, 0,
-                            L10n.LanguageNames.Length - 1),
-                delegate(int i) { Cfg.UiLanguage.Value = (UiLang)i; });
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("输出尺寸"), _label, GUILayout.Width(72));
-            IntField(Cfg.ExportResizeWidth, 62);
-            GUILayout.Label("×", _label, GUILayout.Width(14));
-            IntField(Cfg.ExportResizeHeight, 62);
-            GUILayout.Label(L10n.T("0 = 窗口原尺寸"), _labelSm);
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("帧率"), _label, GUILayout.Width(72));
-            IntField(Cfg.ExportFps, 62);
-            GUILayout.Label("fps", _labelSm, GUILayout.Width(28));
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("时长"), _label, GUILayout.Width(46));
-            GUILayout.Label(L10n.T("按 Timeline，不足补齐到"), _label, GUILayout.Width(176));
-            FloatField(Cfg.ExportMinSeconds, 58);
-            GUILayout.Label(L10n.T("秒"), _labelSm, GUILayout.Width(24));
-            GUILayout.EndHorizontal();
-            GUILayout.Label(L10n.T("时间轴更长按时间轴；更短或没有时间轴就录这么久（循环补齐）"),
-                _labelSm);
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("头尾各多录"), _label, GUILayout.Width(92));
-            FloatField(Cfg.ExportFadeSeconds, 58);
-            GUILayout.Label(L10n.T("秒"), _labelSm);
-            GUILayout.EndHorizontal();
-
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("换人后等待"), _label, GUILayout.Width(92));
-            FloatField(Cfg.ExportReplaceSettle, 58);
-            GUILayout.Label(L10n.T("秒（等头发/裙子物理稳定）"), _labelSm);
-            GUILayout.EndHorizontal();
-
+            Cfg.ExportReplaceHidden.Value = GUILayout.Toggle(Cfg.ExportReplaceHidden.Value,
+                L10n.T("隐藏角色复用首位角色卡"), _toggle, GUILayout.Height(28));
             HLine();
 
             GUILayout.Label(L10n.T("体型来源：选中 = 场景原角色，未选中 = 角色卡"), _labelSm);
@@ -227,7 +173,140 @@ namespace KKPEHeightLock
             GUILayout.EndHorizontal();
 
             DrawPartsRows();
+            HLine();
 
+            // 裙子/腿穿模：放大角色自身碰撞体半径（放最下面，前面都是常用项）
+            GUILayout.Label(L10n.T("裙子/腿穿模"), _labelBold);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("腿部碰撞体"), _label, GUILayout.Width(96), GUILayout.Height(24));
+            FloatField(Cfg.ExportSkirtColliderScale, 58);
+            GUILayout.Label("× " + L10n.T("半径，1 = 不处理"), _labelSm, GUILayout.Height(24));
+            // 文本框旁边再来个滑条：输入框万一被输入法/焦点问题挡住，拖也能调
+            float sk = Cfg.ExportSkirtColliderScale.Value;
+            float skNew = GUILayout.HorizontalSlider(sk, 1f, 3f,
+                GUILayout.Width(150), GUILayout.Height(20));
+            if (Math.Abs(skNew - sk) > 0.005f)
+                Cfg.ExportSkirtColliderScale.Value = Mathf.Round(skNew * 100f) / 100f;
+            GUILayout.Label(sk.ToString("0.00"), _labelSm, GUILayout.Width(44), GUILayout.Height(24));
+            GUILayout.EndHorizontal();
+            GUILayout.Label(L10n.T("放大骨盆/大腿/小腿碰撞体，治裙子插进腿里（1.3~1.6 常见有效）"),
+                _labelSm);
+        }
+
+        private static void DrawSkin()
+        {
+            GUILayout.Label(L10n.T("全局皮肤"), _section);
+            var path = PathFix.Read(Cfg.ExportGlobalSkinCard.Value);
+            GUILayout.Label(string.IsNullOrEmpty(path) ? L10n.T("(未选择)") : ShortPath(path), _label);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(L10n.T("选择皮肤模板…"), _btn, GUILayout.Width(170), GUILayout.Height(28)))
+                ConfigPanel.PickSkinCard();
+            if (GUILayout.Button(L10n.T("清除"), _btn, GUILayout.Width(80), GUILayout.Height(28)))
+                Cfg.ExportGlobalSkinCard.Value = "";
+            GUILayout.EndHorizontal();
+            Cfg.ExportAuditSkin.Value = GUILayout.Toggle(Cfg.ExportAuditSkin.Value,
+                L10n.T("录制前检查皮肤亮度并写入日志"), _toggle, GUILayout.Height(28));
+            Cfg.ExportShoeLegSkin.Value = GUILayout.Toggle(Cfg.ExportShoeLegSkin.Value,
+                L10n.T("鞋内独立腿部材质使用 KKLT/Skin"), _toggle, GUILayout.Height(28));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("尾巴和腰饰透明度"), _label, GUILayout.Width(165));
+            FloatField(Cfg.ExportWaistAlpha, 60);
+            GUILayout.Label(L10n.T("0 全透明，1 保持原样"), _labelSm);
+            GUILayout.EndHorizontal();
+            HLine();
+            // male 半透明：总开关关掉就完全不碰 male 材质；打开才用数值（0 = 不处理，越小越透）
+            GUILayout.BeginHorizontal();
+            Cfg.ExportMaleAlphaEnabled.Value = GUILayout.Toggle(
+                Cfg.ExportMaleAlphaEnabled.Value, L10n.T("  male 半透明"), _toggle,
+                GUILayout.Width(140), GUILayout.Height(28));
+            bool maleOn = Cfg.ExportMaleAlphaEnabled.Value;
+            bool maleOldEnabled = GUI.enabled;
+            GUI.enabled = maleOn;
+            float maleA = Cfg.ExportMaleAlpha.Value;
+            float maleNew = GUILayout.HorizontalSlider(maleA, 0f, 1f,
+                GUILayout.Width(160), GUILayout.Height(20));
+            if (Math.Abs(maleNew - maleA) > 0.001f)
+                Cfg.ExportMaleAlpha.Value = maleNew;
+            GUILayout.Label(!maleOn
+                    ? L10n.T("不启用")
+                    : (maleA < 0.01f ? L10n.T("不处理") : maleA.ToString("0.00")),
+                _labelSm, GUILayout.Width(64), GUILayout.Height(24));
+            GUI.enabled = maleOldEnabled;
+            GUILayout.EndHorizontal();
+
+            // 角色光照上限：只在应用了全局皮肤卡时才生效，0 = 不处理
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("光照上限"), _label, GUILayout.Width(96), GUILayout.Height(24));
+            FloatField(Cfg.ExportClampCharLight, 58);
+            GUILayout.Label(L10n.T("仅全局皮肤时生效，0 = 不处理"), _labelSm, GUILayout.Height(24));
+            GUILayout.EndHorizontal();
+
+            Cfg.ExportFixedLight.Value = GUILayout.Toggle(Cfg.ExportFixedLight.Value,
+                L10n.T("固定角色灯为上限值（同时提亮暗场景）"), _toggle, GUILayout.Height(28));
+            // 阴影下限：只对 shader 为 KKUSSitem 的衣物/饰品材质生效
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("阴影下限"), _label, GUILayout.Width(96), GUILayout.Height(24));
+            FloatField(Cfg.ExportMinShadowPower, 58);
+            GUILayout.Label(L10n.T("仅 KKUSSitem 衣物，0 = 不处理"), _labelSm, GUILayout.Height(24));
+            GUILayout.EndHorizontal();
+        }
+
+        private static void DrawExport()
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("语言"), _label, GUILayout.Width(72));
+            Dropdown("lang", 150f, L10n.LanguageNames,
+                Mathf.Clamp((int)Cfg.UiLanguage.Value, 0,
+                            L10n.LanguageNames.Length - 1),
+                delegate(int i) { Cfg.UiLanguage.Value = (UiLang)i; });
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("输出尺寸"), _label, GUILayout.Width(72));
+            IntField(Cfg.ExportResizeWidth, 62);
+            GUILayout.Label("×", _label, GUILayout.Width(14));
+            IntField(Cfg.ExportResizeHeight, 62);
+            GUILayout.Label(L10n.T("0 = 窗口原尺寸"), _labelSm);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("帧率"), _label, GUILayout.Width(72));
+            IntField(Cfg.ExportFps, 62);
+            GUILayout.Label("fps", _labelSm, GUILayout.Width(28));
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("录制速度"), _label, GUILayout.Width(90));
+            FloatField(Cfg.ExportTimelineSpeed, 60);
+            GUILayout.Label("× Timeline", _labelSm, GUILayout.Width(90));
+            if (GUILayout.Button("0.8×", _btn, GUILayout.Width(70))) Cfg.ExportTimelineSpeed.Value = .8f;
+            if (GUILayout.Button("1×", _btn, GUILayout.Width(70))) Cfg.ExportTimelineSpeed.Value = 1f;
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("MP4", _label, GUILayout.Width(90));
+            DrawSegButton("H.264", !Cfg.ExportH265.Value, 120, delegate { Cfg.ExportH265.Value = false; });
+            DrawSegButton("H.265", Cfg.ExportH265.Value, 120, delegate { Cfg.ExportH265.Value = true; });
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("时长"), _label, GUILayout.Width(46));
+            GUILayout.Label(L10n.T("按 Timeline，不足补齐到"), _label, GUILayout.Width(176));
+            FloatField(Cfg.ExportMinSeconds, 58);
+            GUILayout.Label(L10n.T("秒"), _labelSm, GUILayout.Width(24));
+            GUILayout.EndHorizontal();
+            GUILayout.Label(L10n.T("时间轴更长按时间轴；更短或没有时间轴就录这么久（循环补齐）"),
+                _labelSm);
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("头尾各多录"), _label, GUILayout.Width(92));
+            FloatField(Cfg.ExportFadeSeconds, 58);
+            GUILayout.Label(L10n.T("秒"), _labelSm);
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("换人后等待"), _label, GUILayout.Width(92));
+            FloatField(Cfg.ExportReplaceSettle, 58);
+            GUILayout.Label(L10n.T("秒（等头发/裙子物理稳定）"), _labelSm);
+            GUILayout.EndHorizontal();
             HLine();
 
             GUILayout.BeginHorizontal();
@@ -263,86 +342,8 @@ namespace KKPEHeightLock
                 GUILayout.Width(230), GUILayout.Height(28));
             GUILayout.EndHorizontal();
             GUILayout.Label(L10n.T("续导：导出中途重启游戏后，自动跳过已完成的卡继续导出。"), _labelSm);
-
-            // male 半透明：总开关关掉就完全不碰 male 材质；打开才用数值（0 = 不处理，越小越透）
-            GUILayout.BeginHorizontal();
-            Cfg.ExportMaleAlphaEnabled.Value = GUILayout.Toggle(
-                Cfg.ExportMaleAlphaEnabled.Value, L10n.T("  male 半透明"), _toggle,
-                GUILayout.Width(140), GUILayout.Height(28));
-            bool maleOn = Cfg.ExportMaleAlphaEnabled.Value;
-            bool maleOldEnabled = GUI.enabled;
-            GUI.enabled = maleOn;
-            float maleA = Cfg.ExportMaleAlpha.Value;
-            float maleNew = GUILayout.HorizontalSlider(maleA, 0f, 1f,
-                GUILayout.Width(160), GUILayout.Height(20));
-            if (Math.Abs(maleNew - maleA) > 0.001f)
-                Cfg.ExportMaleAlpha.Value = maleNew;
-            GUILayout.Label(!maleOn
-                    ? L10n.T("不启用")
-                    : (maleA < 0.01f ? L10n.T("不处理") : maleA.ToString("0.00")),
-                _labelSm, GUILayout.Width(64), GUILayout.Height(24));
-            GUI.enabled = maleOldEnabled;
-            GUILayout.EndHorizontal();
-
-            // 角色光照上限：只在应用了全局皮肤卡时才生效，0 = 不处理
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("光照上限"), _label, GUILayout.Width(96), GUILayout.Height(24));
-            FloatField(Cfg.ExportClampCharLight, 58);
-            GUILayout.Label(L10n.T("仅全局皮肤时生效，0 = 不处理"), _labelSm, GUILayout.Height(24));
-            GUILayout.EndHorizontal();
-
-            // 阴影下限：只对 shader 为 KKUSSitem 的衣物/饰品材质生效
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("阴影下限"), _label, GUILayout.Width(96), GUILayout.Height(24));
-            FloatField(Cfg.ExportMinShadowPower, 58);
-            GUILayout.Label(L10n.T("仅 KKUSSitem 衣物，0 = 不处理"), _labelSm, GUILayout.Height(24));
-            GUILayout.EndHorizontal();
-
-            HLine();
-
-            // 裙子/腿穿模：放大角色自身碰撞体半径（放最下面，前面都是常用项）
-            GUILayout.Label(L10n.T("裙子/腿穿模"), _labelBold);
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("腿部碰撞体"), _label, GUILayout.Width(96), GUILayout.Height(24));
-            FloatField(Cfg.ExportSkirtColliderScale, 58);
-            GUILayout.Label("× " + L10n.T("半径，1 = 不处理"), _labelSm, GUILayout.Height(24));
-            // 文本框旁边再来个滑条：输入框万一被输入法/焦点问题挡住，拖也能调
-            float sk = Cfg.ExportSkirtColliderScale.Value;
-            float skNew = GUILayout.HorizontalSlider(sk, 1f, 3f,
-                GUILayout.Width(150), GUILayout.Height(20));
-            if (Math.Abs(skNew - sk) > 0.005f)
-                Cfg.ExportSkirtColliderScale.Value = Mathf.Round(skNew * 100f) / 100f;
-            GUILayout.Label(sk.ToString("0.00"), _labelSm, GUILayout.Width(44), GUILayout.Height(24));
-            GUILayout.EndHorizontal();
-            GUILayout.Label(L10n.T("放大骨盆/大腿/小腿碰撞体，治裙子插进腿里（1.3~1.6 常见有效）"),
-                _labelSm);
-
-            GUILayout.EndScrollView();
-
-            // 滚轮自己处理：这个游戏里 IMGUI 收不到 ScrollWheel（被 Studio 的相机缩放吃掉），
-            // 滚动条只能拖、滚轮滚不动。这里直接读输入，在滚动区内滚。
-            ScrollWheel(setH, cardH);
-
-            GUILayout.EndVertical();
         }
 
-        /// <summary>鼠标在设置区里时，用滚轮滚动设置列表。</summary>
-        private static void ScrollWheel(float viewH, float cardH)
-        {
-            if (!_visible) return;
-            var e = Event.current;
-            if (e == null) return;
-
-            // 右栏 x 起点：左边距 8 + 左栏宽 (rect.width-588) + 间隙 10
-            float colX = 8f + (_rect.width - 588f) + 10f;
-            float top = 8f + cardH + 8f;
-            if (!new Rect(colX, top, 556f, viewH).Contains(e.mousePosition)) return;
-            float dy = Input.mouseScrollDelta.y;
-            if (Mathf.Abs(dy) < 0.01f) return;
-            _setScroll.y = Mathf.Max(0f, _setScroll.y - dy * 40f);
-        }
-
-        /// <summary>9 个部件一行两个下拉，选项按部位给。</summary>
         private static void DrawPartsRows()
         {
             var parts = ClothesPartSettings.Values;
@@ -409,7 +410,6 @@ namespace KKPEHeightLock
             else GUI.Label(r, L10n.T("  无预览"), _labelSm);
         }
 
-        // ------------------------------------------------------------ 次角色卡预览
         /// <summary>次角色卡列表的简短预览：「1 卡A · 2 卡B · 3 卡C …」。</summary>
         private static string SubCardsPreview()
         {

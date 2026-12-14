@@ -11,97 +11,41 @@ namespace KKPEHeightLock
 {
     public static partial class AutoExport
     {
-        // ======================================================== 角色槽位
-        /// <summary>一个 female 对象，以及它在这一张卡里的角色（显示 / 前卡关系 / 真隐藏）。</summary>
         private sealed class FemaleSlot
         {
             public int Key;                 // dicObjectCtrl 的对象编号（运行时 key）
-            public int TlIndex;             // 在「按 key 排序的对象列表」里的下标（仅诊断用）
             public Studio.OCIChar Oci;
             public bool Visible;            // 当前帧是否显示（眼睛图标）
-            public bool InTimeline;         // 这个角色在 timeline 里出现过（任何通道）
+            public bool InTimeline;         // 存在显隐轨道
         }
 
-        /// <summary>
-        /// 构建「运行时对象 → Timeline objectIndex」映射（仅诊断/兜底）。
-        /// 下标是 new SortedDictionary(dicObjectCtrl).ToList() 的位置，不是 dicObjectCtrl 的 key。
-        /// </summary>
-        private static Dictionary<Studio.ObjectCtrlInfo, int> BuildTimelineIndexMap(Studio.Studio studio)
+        // 仅用于日志。换卡按槽位初始显隐决定，不依赖动画轨道的种类。
+        private static HashSet<Studio.ObjectCtrlInfo> VisibilityTargets(Studio.Studio studio, string scenePath)
         {
-            var map = new Dictionary<Studio.ObjectCtrlInfo, int>();
-            if (studio == null || studio.dicObjectCtrl == null) return map;
+            var result = new HashSet<Studio.ObjectCtrlInfo>();
             try
             {
-                var sorted = new SortedDictionary<int, Studio.ObjectCtrlInfo>(studio.dicObjectCtrl);
-                int i = 0;
-                foreach (var kv in sorted) map[kv.Value] = i++;
-            }
-            catch (Exception e) { Log("构建 Timeline 对象下标映射失败：" + e.Message); }
-            return map;
-        }
-
-        /// <summary>这个对象在 Timeline 里的 objectIndex；找不到返回 -1。</summary>
-        private static int TimelineIndexOf(Dictionary<Studio.ObjectCtrlInfo, int> map, Studio.ObjectCtrlInfo oci)
-        {
-            int idx;
-            return map != null && oci != null && map.TryGetValue(oci, out idx) ? idx : -1;
-        }
-
-        /// <summary>
-        /// 从 Timeline 插件读出在时间轴里出现过的对象（按 OCI 引用）。
-        /// 看的是「所有通道」而不是只看 objectEnabled：换装卡把角色移进移出画面靠的是
-        /// 位置/骨骼/表情动画，不一定有 objectEnabled。
-        /// 返回 null 表示读不到（Timeline 没装 / 没加载）。
-        /// </summary>
-        private static HashSet<Studio.ObjectCtrlInfo> GetTimelineOcis()
-        {
-            try
-            {
-                var all = global::Timeline.Timeline.GetAllInterpolables(false);
-                if (all == null) return null;
-                var set = new HashSet<Studio.ObjectCtrlInfo>();
-                foreach (var item in all)
+                var tracks = global::Timeline.Timeline.GetAllInterpolables(false);
+                if (tracks != null)
                 {
-                    var ip = item as global::Timeline.Interpolable;
-                    if (ip == null || ip.oci == null) continue;
-                    set.Add(ip.oci);
+                    foreach (var item in tracks)
+                    {
+                        var track = item as global::Timeline.Interpolable;
+                        if (track != null && track.id == "objectEnabled" && track.oci != null)
+                            result.Add(track.oci);
+                    }
+                    return result;
                 }
-                return set;
             }
-            catch (Exception e) { Log("[诊断] 读 Timeline 运行时对象失败：" + e.Message); return null; }
+            catch (Exception e) { Log("[时间轴] 读取显隐轨道失败：" + e.Message); }
+
+            var revealed = TimelineReader.ReadRevealedObjects(scenePath);
+            int index = 0;
+            foreach (var kv in new SortedDictionary<int, Studio.ObjectCtrlInfo>(studio.dicObjectCtrl))
+                if (revealed.Contains(index++)) result.Add(kv.Value);
+            return result;
         }
 
-        /// <summary>
-        /// 建一个「角色是否在 timeline 里出现过」的判定器：优先用运行时数据（按对象引用，
-        /// 最准），读不到再回退到场景卡文件解析出的下标集合。
-        /// </summary>
-        private static Func<Studio.ObjectCtrlInfo, bool> BuildTimelinePredicate(HashSet<int> revealed)
-        {
-            var viaRuntime = GetTimelineOcis();
-            if (viaRuntime != null)
-            {
-                Log($"[诊断] Timeline 里出现过的对象数={viaRuntime.Count}（按对象引用直接判定）");
-                return delegate(Studio.ObjectCtrlInfo oci)
-                {
-                    return oci != null && viaRuntime.Contains(oci);
-                };
-            }
-            var studio = UnityEngine.Object.FindObjectOfType<Studio.Studio>();
-            var indexMap = BuildTimelineIndexMap(studio);
-            Log($"[诊断] 回退到下标映射：timeline 下标=[{string.Join(",", revealed)}]，场景对象数={indexMap.Count}");
-            return delegate(Studio.ObjectCtrlInfo oci)
-            {
-                int idx = TimelineIndexOf(indexMap, oci);
-                return idx >= 0 && revealed.Contains(idx);
-            };
-        }
-
-        // ======================================================== 替换 female
-        /// <summary>
-        /// 角色是不是「显示中」（树里的眼睛图标开着）。
-        /// 判据：charInfo.visibleAll 与 treeNodeObject.visible，都拿不到时按显示处理。
-        /// 隐藏角色也可能在后续帧被 Timeline 取消隐藏，由 ReplaceFemale 按前卡规则处理。
-        /// </summary>
         private static bool IsFemaleVisible(Studio.OCIChar oc)
         {
             if (oc == null) return false;
@@ -119,7 +63,7 @@ namespace KKPEHeightLock
             catch (Exception) { }
             return true;
         }
-        internal static IEnumerator ReplaceFemale(ExportOptions o, HashSet<int> revealed)
+        internal static IEnumerator ReplaceFemale(ExportOptions o, string scenePath)
         {
             // 必须在换人之前：KKPE 开着「Enable New Dynamic Bones」时，角色重建后的新动骨
             // 会被自动加进碰撞体影响列表 → 饰品头发被吸走。
@@ -134,14 +78,7 @@ namespace KKPEHeightLock
             catch (Exception) { }
             if (studio == null) { Log("找不到 Studio 实例，跳过替换"); yield break; }
 
-            // 按对象编号排序，保证「第一个 female」「上一个显示角色」的顺序稳定。
-            // 显示中的角色按顺序拿主卡 / 次卡（消耗一个序号）；隐藏角色是同一个人的
-            // 另一套造型，一律用主卡，不消耗序号。
             var slots = new List<FemaleSlot>();
-            // 先标记：哪些 female 在 timeline 里出现过（位置/骨骼/表情/显隐任意通道）。
-            // 换装卡里隐藏的 female 几乎都是靠位置动画入场的，不能只看 objectEnabled。
-            var isInTimeline = BuildTimelinePredicate(revealed);
-            var diagMap = BuildTimelineIndexMap(studio);   // 仅用于诊断日志
             try
             {
                 if (studio.dicObjectCtrl != null)
@@ -150,24 +87,27 @@ namespace KKPEHeightLock
                         var oc = kv.Value as Studio.OCIChar;
                         if (oc == null || oc.sex != 1 || oc.charInfo == null) continue;
                         bool visible = IsFemaleVisible(oc);
-                        bool inTl = isInTimeline(oc);
-                        int tlIndex = TimelineIndexOf(diagMap, oc);
-                        Log($"  角色 key={kv.Key} tlIndex={tlIndex} visible={visible} inTimeline={inTl}");
                         slots.Add(new FemaleSlot
                         {
-                            Key = kv.Key, TlIndex = tlIndex, Oci = oc,
-                            Visible = visible, InTimeline = inTl
+                            Key = kv.Key, Oci = oc,
+                            Visible = visible
                         });
                     }
             }
             catch (Exception e) { Log("枚举角色失败：" + e.Message); yield break; }
             slots.Sort(delegate(FemaleSlot a, FemaleSlot b) { return a.Key.CompareTo(b.Key); });
 
+            var targets = slots.Exists(x => !x.Visible) ? VisibilityTargets(studio, scenePath) : null;
             int shownCount = 0, hiddenCount = 0, hiddenInTl = 0;
             for (int s = 0; s < slots.Count; s++)
             {
                 if (slots[s].Visible) shownCount++;
-                else { hiddenCount++; if (slots[s].InTimeline) hiddenInTl++; }
+                else
+                {
+                    hiddenCount++;
+                    slots[s].InTimeline = targets.Contains(slots[s].Oci);
+                    if (slots[s].InTimeline) hiddenInTl++;
+                }
             }
             // 只剩隐藏角色也照样换：换装卡第一帧可能就是隐藏态，不换会露出场景原角色
             if (slots.Count == 0)
@@ -192,7 +132,7 @@ namespace KKPEHeightLock
                     string p = o.SubCards[i];
                     if (string.IsNullOrEmpty(p)) continue;
                     if (!File.Exists(p)) { Log("[提示] 次角色卡不存在，已跳过：" + p); continue; }
-                    if (pool.Contains(p)) continue;
+                    if (pool.Exists(x => string.Equals(x, p, StringComparison.OrdinalIgnoreCase))) continue;
                     pool.Add(p);
                 }
 
@@ -203,7 +143,7 @@ namespace KKPEHeightLock
             }
 
             Log($"替换方案：{shownCount} 个显示 female"
-                + (hiddenCount > 0 ? $" + {hiddenCount} 个隐藏角色（其中 {hiddenInTl} 个在 timeline 里出现过）→ 一律用主卡" : "")
+                + (hiddenCount > 0 ? $" + {hiddenCount} 个隐藏角色（其中 {hiddenInTl} 个有显隐轨道）" : "")
                 + $"，主卡={(main != null ? NameOf(main) : "（无）")}，"
                 + $"次卡 {pool.Count} 张，顺序={(o.SubRandom ? "随机" : "数字优先")}");
 
@@ -211,9 +151,7 @@ namespace KKPEHeightLock
             var swapped = new List<Studio.OCIChar>();
             var scenes = new List<BodySnap>();
             var cards = new List<BodySnap>();
-            var rng = new System.Random();
-            int shownIndex = 0;      // 显示角色的卡序号（主/次卡分配用），只有显示角色才消耗
-            string prevCard = null;  // 上一个显示角色用的卡；会取消隐藏的隐藏角色（前后关系）复用它
+            int shownIndex = 0;
 
             foreach (var slot in slots)
             {
@@ -226,37 +164,10 @@ namespace KKPEHeightLock
                 if (CancelRequested) { Log("[停止] 中断替换，剩余角色不再处理"); yield break; }
                 if (!slot.Visible && !o.ReplaceHidden) continue;
 
-                string card;
-                string tag;
-                if (slot.Visible)
-                {
-                    card = PickCardForFemale(o, shownIndex, main, pool, rng, out tag);
-                    shownIndex++;
-                }
-                else
-                {
-                    // 隐藏角色：换装卡里是同一个人的其他造型，一律用主卡；
-                    // 主卡没选时退回上一个显示角色的卡，再不行才从次卡池里取。
-                    if (!string.IsNullOrEmpty(main))
-                    {
-                        card = main;
-                        tag = slot.InTimeline ? "主卡·前后关系" : "主卡·隐藏";
-                    }
-                    else if (!string.IsNullOrEmpty(prevCard))
-                    {
-                        card = prevCard;
-                        tag = "前卡·前后关系";
-                    }
-                    else
-                    {
-                        card = PickCardForFemale(o, shownIndex, main, pool, rng, out tag);
-                        shownIndex++;
-                    }
-                }
-
-                if (string.IsNullOrEmpty(card)) continue;
-                // 记录「上一个换掉的卡」，主卡为空时给后面的隐藏角色兜底。
-                prevCard = card;
+                bool useMain;
+                string card = _s.Distribution.PickRole(pool, main, shownIndex, slot.Visible, o.SubRandom, out useMain);
+                if (slot.Visible) shownIndex++;
+                string tag = useMain ? "主" : "次" + (pool.IndexOf(card) + 1);
 
                 try
                 {
@@ -268,17 +179,18 @@ namespace KKPEHeightLock
                     try { oci.charInfo.UpdateAccessoryMoveAllFromInfo(); }
                     catch (Exception e1) { Log("重算饰品变换失败：" + e1.Message); }
                     // 饰品槽显隐会被原角色/AccStateSync 继承，头发类饰品会被一起藏掉。
-                    // 先全部显示，再按卡里标的隐藏还愿。
+                    // 先全部显示，再按卡里记录的显隐还原。
                     ShowAllAccessories(oci);
                     var cardBody = BodySnap.Capture(oci);
                     BodySnap.Compose(oci, sceneBody, cardBody, o);
                     swapped.Add(oci);
                     scenes.Add(sceneBody);
                     cards.Add(cardBody);
+                    if (!useMain && _s.FirstSubCard == null) _s.FirstSubCard = card;
                     done++;
                     if (slot.Visible)
                     {
-                        if (tag.StartsWith("主", StringComparison.Ordinal)) byMain++; else bySub++;
+                        if (useMain) byMain++; else bySub++;
                     }
                     else byHidden++;
                     Log($"  female(obj {slot.Key}){(slot.Visible ? "" : (slot.InTimeline ? "·隐藏/在timeline" : "·隐藏"))} ← [{tag}] {NameOf(card)}");
@@ -306,7 +218,7 @@ namespace KKPEHeightLock
             for (int i = 0; i < swapped.Count; i++)
                 BodySnap.LockBust(swapped[i], o.BustFromScene ? scenes[i] : null);
 
-            Log($"替换完成：{done} 个 female（显示用主卡 {byMain} / 显示用次卡 {bySub} / 隐藏用主卡 {byHidden}）");
+            Log($"替换完成：{done} 个 female（显示用主卡 {byMain} / 显示用次卡 {bySub} / 隐藏复用 {byHidden}）");
 
             // 乳量复刻到底抄了哪些东西 —— 滑块数值一样但胸不一样时，答案通常在这行
             if (o.BustFromScene && scenes.Count > 0)
@@ -317,28 +229,6 @@ namespace KKPEHeightLock
                 Log($"[乳量] 取自场景：滑块 10 项 + 乳晕 + bust 骨骼 {nb} 根 + 物理参数 {np} 项"
                     + (nb == 0 && np == 0 ? "（没读到骨骼/物理，只复刻了滑块和乳晕）" : ""));
             }
-        }
-
-        /// <summary>给第 n 个显示中的 female（0 起）挑一张卡。tag 用来打日志：主 / 次1 / 次随机。</summary>
-        private static string PickCardForFemale(ExportOptions o, int n, string main,
-                                               List<string> pool, System.Random rng, out string tag)
-        {
-            tag = "";
-            // 第一个 female 优先用主卡
-            if (n == 0 && main != null) { tag = "主"; return main; }
-
-            if (pool != null && pool.Count > 0)
-            {
-                // 有主卡时：第 2 个 female 对应次卡 #1；没主卡时第 1 个就对应次卡 #1
-                int seq = (main != null) ? (n - 1) : n;
-                int idx = o.SubRandom ? rng.Next(pool.Count) : (seq % pool.Count);
-                tag = o.SubRandom ? ("次·随机" + (idx + 1)) : ("次" + (idx + 1));
-                return pool[idx];
-            }
-
-            // 没有次卡：退回主卡（老行为），主卡也没有就返回空
-            if (main != null) { tag = "主(兜底)"; return main; }
-            return null;
         }
 
         /// <summary>
@@ -730,8 +620,6 @@ namespace KKPEHeightLock
 
         }
 
-
-
         /// <summary>角色当前的服装槽位是不是 slot。读不到时按 true 处理，避免误报失败。</summary>
         private static bool CoordinateIs(Studio.OCIChar oc, int slot)
         {
@@ -743,7 +631,7 @@ namespace KKPEHeightLock
             catch (Exception) { return true; }
         }
 
-        private static IEnumerator ConcatVideos(List<string> files, string output, Action<bool> done)
+        private static IEnumerator ConcatVideos(List<string> files, string output, bool hevc, Action<bool> done)
         {
             done(false);
             string ffmpeg = ProcRunner.Ffmpeg();
@@ -754,7 +642,7 @@ namespace KKPEHeightLock
             var sb = new StringBuilder();
             for (int i = 0; i < files.Count; i++)
             {
-                if (!File.Exists(files[i])) continue;
+                if (!File.Exists(files[i])) { Log("合并缺少片段：" + files[i]); yield break; }
                 sb.AppendLine("file '" + files[i].Replace("'", "'\\''") + "'");
             }
             try { File.WriteAllText(listPath, sb.ToString(), new UTF8Encoding(false)); }
@@ -766,14 +654,13 @@ namespace KKPEHeightLock
             IEnumerator run = ProcRunner.Run(ffmpeg, args, delegate(bool r) { ok = r; });
             while (run.MoveNext()) yield return run.Current;
 
-            // 各段参数不一致（改过窗口尺寸 / 中途换过编码设置）时 -c copy 会失败，
-            // 退一步重编码，慢但一定能合上。
-            if (!ok || !File.Exists(output) || Files.Size(output) == 0)
+            if (!ok || !Files.IsMp4Finalized(output, hevc))
             {
                 Log("直接拼接失败，改用重编码合并…");
                 try { if (File.Exists(output)) File.Delete(output); } catch (Exception) { }
                 string args2 = "-y -hide_banner -loglevel error -f concat -safe 0 -i " + ProcRunner.Quote(listPath)
-                             + " -c:v libx264 -preset medium -crf 16 -pix_fmt yuv420p"
+                             + (hevc ? " -c:v libx265 -tag:v hvc1" : " -c:v libx264")
+                             + " -preset medium -crf 16 -pix_fmt yuv420p"
                              + " -movflags +faststart " + ProcRunner.Quote(output);
                 bool ok2 = false;
                 IEnumerator run2 = ProcRunner.Run(ffmpeg, args2, delegate(bool r) { ok2 = r; });
@@ -782,7 +669,7 @@ namespace KKPEHeightLock
             }
 
             try { File.Delete(listPath); } catch (Exception) { }
-            done(ok && File.Exists(output));
+            done(ok && Files.IsMp4Finalized(output, hevc));
         }
 
         /// <summary>日志里那一行「后期：…」。现在只有 ReShade 实时一条路。</summary>

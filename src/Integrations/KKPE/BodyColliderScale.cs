@@ -6,16 +6,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 放大「角色自身」碰撞体（骨盆 / 大腿 / 小腿）的半径，让裙摆被推出去而不是插进腿里。
-    ///
-    /// 为什么需要：原生碰撞体是按默认体型配的。换卡改粗了腿、或裙子下摆比作者做的更长，
-    /// 碰撞半径就盖不住，腿一动裙骨直接穿进去。放大半径是最直接的一招。
-    ///
-    /// 只改 radius：height / center / bound 一律不动，所以不会把裙子顶到半空。
-    /// 以「第一次见到的半径」为基准乘系数 —— 同一张卡反复处理也不会越乘越大，
-    /// 系数改回 1.0 就还原。
-    /// </summary>
+    /// <summary>按原半径缩放指定骨骼上的角色碰撞体。</summary>
     internal static class BodyColliderScale
     {
         private const BindingFlags Inst =

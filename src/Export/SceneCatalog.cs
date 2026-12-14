@@ -5,9 +5,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 一张场景卡的元数据（后端模型，界面只读）。
-    /// </summary>
+    /// <summary>扫描、筛选和勾选场景卡。</summary>
     public sealed class SceneEntry
     {
         public string path;     // 绝对路径
@@ -211,7 +209,6 @@ namespace KKPEHeightLock
             return list;
         }
 
-        // ---------------------------------------------------------------- 上次勾选
         // 几百张卡的批次经常要分几次导（GC 堆撑不住就得重启），每次重新勾太折腾。
         // 开跑时把勾选存一份，重启后点一下「上次勾选」就能原样恢复。
 
@@ -263,8 +260,6 @@ namespace KKPEHeightLock
             }
         }
 
-
-        // ---------------------------------------------------------------- 目录视图
         // 大图标模式要按「当前目录」取直属子目录 / 直属卡片。
 
         /// <summary>某个目录下的直属子目录名（按自然排序，来自已排序的 Items，顺序稳定）。</summary>

@@ -11,7 +11,6 @@ namespace KKPEHeightLock
     /// </summary>
     public static class ReshadePreset
     {
-        // ============================================================ ReShade
 
         /// <summary>ReShade 真正会读的预设文件：以 ReShade.ini 里的 PresetPath 为准，取不到再退回默认名。</summary>
         private static string ResolveReshadePresetPath()

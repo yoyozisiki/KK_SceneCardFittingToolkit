@@ -5,13 +5,7 @@ using UnityEngine.UI;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 挡住「点插件界面 → 背后的 Studio 界面也跟着点」的穿透。
-    /// 插件窗口是 IMGUI、工作室按钮是 uGUI，鼠标按在面板上时 uGUI 射线照样会打到
-    /// 面板后面的按钮（最典型是「保存」）。办法：在窗口下面铺一层几乎全透明的
-    /// uGUI 图片（raycastTarget = true，排序层压到最高），只覆盖插件窗口占据的区域。
-    /// 透明度给 0.004 而不是 0：全透明图元会被 Unity 剔除，不参与射线检测。
-    /// </summary>
+    /// <summary>拦截插件窗口覆盖区域内的 uGUI 点击。</summary>
     internal static class UiClickBlock
     {
         private const int MaxRects = 8;          // 同时最多挡这么多块（主窗/导出面板/两个弹框/下拉浮层…）

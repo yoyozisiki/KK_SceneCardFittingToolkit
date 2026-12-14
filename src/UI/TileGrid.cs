@@ -3,13 +3,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 大图标网格的几何与图元（场景卡列表 / 角色卡选择器共用）。
-    ///
-    /// 一个 tile = 缩略图 + 下面两行名字，尺寸固定，所以位置能直接用
-    /// 「列号 × (宽+间距)」算出来 —— 不用 GUILayout 自动布局，
-    /// 那样行高不固定，滚动位置会和内容错位。
-    /// </summary>
+    /// <summary>场景卡和角色卡共用的网格布局与绘制。</summary>
     internal static class TileGrid
     {
         /// <summary>

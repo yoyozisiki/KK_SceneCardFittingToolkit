@@ -202,7 +202,6 @@ namespace KKPEHeightLock
             }
         }
 
-        // ---------------------------------------------------------------- 输入框
         private static void IntField(BepInEx.Configuration.ConfigEntry<int> e, float w)
         {
             string s = GUILayout.TextField(e.Value.ToString(), _field,
@@ -249,14 +248,6 @@ namespace KKPEHeightLock
                     && v >= 0f && v <= 99999f)
                     e.Value = v;
             }
-        }
-
-        // ---------------------------------------------------------------- 小工具
-        private static string HumanSize(long b)
-        {
-            if (b >= 1048576L) return (b / 1048576.0).ToString("0.0") + " MB";
-            if (b >= 1024L) return (b / 1024.0).ToString("0") + " KB";
-            return b + " B";
         }
 
         private static string ShortPath(string p)

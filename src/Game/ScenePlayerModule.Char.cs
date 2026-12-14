@@ -12,7 +12,6 @@ namespace KKPEHeightLock
 {
     public static partial class ScenePlayerModule
     {
-        // ============ 场景人物选择(链接工作室选中)============
 
         /// <summary>获取当前场景所有角色(OCIChar 列表)。</summary>
         public static System.Collections.Generic.List<Studio.OCIChar> GetSceneCharacters()

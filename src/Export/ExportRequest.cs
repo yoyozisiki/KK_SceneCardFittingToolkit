@@ -4,13 +4,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 把「界面上的设置」读成一份 <see cref="ExportOptions"/> 并启动导出（后端）。
-    ///
-    /// 以前这段写在 UI 的 StartExport() 里：界面代码里塞满了 config 取值、路径修复、
-    /// 帧率夹取……想换个入口（快捷键、命令行、自动化）就得复制一遍。
-    /// 现在界面只负责把「勾了哪些卡」递进来。
-    /// </summary>
+    /// <summary>从当前配置和选卡结果构建导出参数。</summary>
     public static class ExportRequest
     {
         /// <summary>按当前配置组一份导出参数。scenes = 场景卡绝对路径，顺序即成片顺序。</summary>
@@ -42,9 +36,15 @@ namespace KKPEHeightLock
             o.MinShadowPower = Cfg.ExportMinShadowPower.Value;
             o.SkirtColliderScale = Mathf.Max(1f, Cfg.ExportSkirtColliderScale.Value);
             o.SkirtColliderBones = Cfg.ExportSkirtColliderBones.Value;
-            o.GlobalSkinCard = ResolveUserDataPath(Cfg.ExportGlobalSkinCard.Value);
+            o.GlobalSkinCard = ResolveUserDataPath(PathFix.Read(Cfg.ExportGlobalSkinCard.Value));
             o.MinSeconds = Cfg.ExportMinSeconds.Value;
             o.FadeSeconds = Cfg.ExportFadeSeconds.Value;
+            o.TimelineSpeed = Mathf.Clamp(Cfg.ExportTimelineSpeed.Value, 0.1f, 4f);
+            o.FixedLight = Cfg.ExportFixedLight.Value;
+            o.AuditSkin = Cfg.ExportAuditSkin.Value;
+            o.ShoeLegSkin = Cfg.ExportShoeLegSkin.Value;
+            o.WaistAlpha = Mathf.Clamp01(Cfg.ExportWaistAlpha.Value);
+            o.H265 = Cfg.ExportH265.Value;
             o.Fps = Mathf.Clamp(Cfg.ExportFps.Value, 1, 240);
             o.ResizeWidth = Mathf.Max(0, Cfg.ExportResizeWidth.Value);
             o.ResizeHeight = Mathf.Max(0, Cfg.ExportResizeHeight.Value);

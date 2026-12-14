@@ -50,7 +50,6 @@ namespace KKPEHeightLock
         // 界面语言
         internal static ConfigEntry<UiLang> UiLanguage;
 
-        // ---------------------------------------------------------------- 批量导出
         internal static ConfigEntry<string> ExportSceneDir;
         internal static ConfigEntry<string> ExportFemaleCard;
         // 次角色卡：多选列表（| 分隔，顺序 = 编号顺序），主卡只替换第一个 female
@@ -72,6 +71,8 @@ namespace KKPEHeightLock
         internal static ConfigEntry<bool> ExportRemoveSpheres;
         internal static ConfigEntry<float> ExportMinSeconds;
         internal static ConfigEntry<float> ExportFadeSeconds;
+        internal static ConfigEntry<float> ExportTimelineSpeed, ExportWaistAlpha;
+        internal static ConfigEntry<bool> ExportAuditSkin, ExportShoeLegSkin, ExportH265, ExportFixedLight;
         internal static ConfigEntry<int> ExportFps;
         internal static ConfigEntry<int> ExportOutfit;
         internal static ConfigEntry<string> ExportClothesParts;
@@ -201,7 +202,6 @@ namespace KKPEHeightLock
             UiLanguage.SettingChanged += delegate { L10n.Refresh(UiLanguage.Value); };
             L10n.Refresh(UiLanguage.Value);
 
-            // ------------------------------------------------------------ 批量导出
             // 批量导出面板只从工具栏按钮打开，没有快捷键（F9 被 ReShade 占用，F8 又和别的插件撞）
             ExportSceneDir = config.Bind("AutoExport", "SceneDir", "UserData/studio/scene",
                 "批量导出扫描场景卡的目录（递归包含子目录）。");
@@ -214,7 +214,7 @@ namespace KKPEHeightLock
                 + "可以在列表里多选单卡，也可以整个角色卡文件夹加进来。"
                 + "第一个 female 用主角色卡，其余按这个列表（数字优先或随机）替换。");
             ExportSubRandom = config.Bind("AutoExport", "SubCardsRandom", false,
-                "次角色卡的替换顺序：false = 数字优先（按列表编号 1、2、3…），true = 随机。");
+                "次角色卡的替换顺序：false = 数字优先，true = 按场景均匀随机。");
             ExportTreeDir = config.Bind("AutoExport", "TreeDir", "",
                 "（自动保存）场景卡列表上次打开的目录（相对场景根）。不用手改。");
             ExportTreeScroll = config.Bind("AutoExport", "TreeScroll", 0f,
@@ -260,8 +260,8 @@ namespace KKPEHeightLock
                 "时长下限（秒）。卡里的 Timeline 比这个长就按 Timeline 录；"
                 + "没 Timeline 或 Timeline 比这个短，就录这么久（短卡循环补齐）。");
             ExportClampCharLight = config.Bind("AutoExport", "ClampCharLight", 0.9f,
-                new ConfigDescription("角色光照亮度上限。场景卡常把角色灯设到 1~8，过曝就来自这盏灯。\n"
-                    + "只压这盏角色灯，不动场景灯光与环境光。\n"
+                new ConfigDescription("角色光照亮度上限。开启 FixedLight 后将角色灯调到此值。\n"
+                    + "不动场景灯光与环境光。\n"
                     + "仅当配置了「全局 female 皮肤卡」时才生效；0 = 不处理。",
                     new AcceptableValueRange<float>(0f, 10f)));
             ExportMinShadowPower = config.Bind("AutoExport", "MinShadowPower", 0.85f,
@@ -283,6 +283,12 @@ namespace KKPEHeightLock
                 BodyColliderScale.DefaultBones,
                 "上面那一项作用于哪些骨骼（逗号分隔，匹配骨骼名及向上两级父级）。\n"
                 + "默认 kosi(骨盆) + thigh(大腿) + leg(小腿/膝)。留空 = 用默认值。");
+            ExportTimelineSpeed = config.Bind("AutoExport", "TimelineSpeed", 1f, "原有 Timeline 速度的倍率，0.1~4，输出帧率不变。");
+            ExportFixedLight = config.Bind("AutoExport", "FixedLight", false, "全局皮肤使用指定亮度，低于上限的角色灯也调到该值。");
+            ExportAuditSkin = config.Bind("AutoExport", "AuditSkin", true, "录制前采样可见皮肤亮度并记录异常。");
+            ExportShoeLegSkin = config.Bind("AutoExport", "ShoeLegSkin", false, "将鞋内独立腿部皮肤材质匹配为 KKLT/Skin。");
+            ExportWaistAlpha = config.Bind("AutoExport", "WaistAlpha", 1f, "尾巴和腰部饰品透明度，1 保持原样。");
+            ExportH265 = config.Bind("AutoExport", "H265", false, "使用 H.265 编码 MP4。");
             ExportFps = config.Bind("AutoExport", "Fps", 60,
                 "录制/导出帧率。");
             ExportOutfit = config.Bind("AutoExport", "Outfit", -1,

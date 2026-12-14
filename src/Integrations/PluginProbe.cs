@@ -5,13 +5,7 @@ using System.Reflection;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 启动时把「我们能靠上的第三方集成」逐个验一遍，一行一个打日志。
-    ///
-    /// 目的是把「私有字段改名 / 插件没装 / 版本不兼容」这类问题提前到启动时暴露，
-    /// 而不是跑完一张卡才发现 Configure 返回 false。这里只做探测与报告，
-    /// 不改变任何功能路径 —— 各集成自己仍然会在用时安全降级。
-    /// </summary>
+    /// <summary>启动时检查第三方插件接口并记录可用性。</summary>
     internal static class PluginProbe
     {
         private static bool _done;
@@ -47,8 +41,6 @@ namespace KKPEHeightLock
                 AutoExport.Log("[集成] ReShade 不可用 → 成片没有泛光/暗角（不影响导出）");
         }
 
-        // ---------------------------------------------------------------- VideoExport
-
         /// <summary>关键私有字段一个都不能少：Binding 本身就要求这三个存在，缺一个必然录不了。</summary>
         private static readonly string[] VeRequired =
             { "_limitDuration", "_selectedLimitDuration", "_limitDurationNumber", "_outputFolder", "_isRecording" };
@@ -78,11 +70,12 @@ namespace KKPEHeightLock
                     + "（大概率是版本不兼容，录制会失败）");
                 return false;
             }
-            AutoExport.Log("[集成] VideoExport " + Ver(a) + "：可用");
+            var mp4 = SafeType(a, "VideoExport.VideoExtensions.MP4Extension");
+            var codec = mp4?.GetField("_codec", inst)?.FieldType;
+            bool hevc = codec != null && codec.IsEnum && Enum.IsDefined(codec, "H265");
+            AutoExport.Log("[集成] VideoExport " + Ver(a) + "：可用，H.265 " + (hevc ? "可选" : "未检测到"));
             return true;
         }
-
-        // ---------------------------------------------------------------- MaterialEditor
 
         private static bool ProbeMaterialEditor()
         {
@@ -100,8 +93,6 @@ namespace KKPEHeightLock
             return true;
         }
 
-        // ---------------------------------------------------------------- Timeline
-
         private static bool ProbeTimeline()
         {
             Assembly a = FindAssembly("Timeline");
@@ -113,8 +104,6 @@ namespace KKPEHeightLock
             AutoExport.Log("[集成] Timeline " + Ver(a) + "：可用");
             return true;
         }
-
-        // ---------------------------------------------------------------- KKPE
 
         /// <summary>KKS 侧的程序集叫 KKSPE（KK 侧才叫 HSPE/KPLE）。</summary>
         private static bool ProbeKkpe()
@@ -131,8 +120,6 @@ namespace KKPEHeightLock
                 : "：可用，但没有 CollidersEditor → 碰撞体误吸附修复会跳过"));
             return true;
         }
-
-        // ---------------------------------------------------------------- BetterPenetration
 
         /// <summary>只认 Studio 侧的控制器：出片和存卡用的都是它的 Auto-Target。</summary>
         private static bool ProbeBetterPenetration()
@@ -172,7 +159,6 @@ namespace KKPEHeightLock
             return Ver(a);
         }
 
-        // ---------------------------------------------------------------- ReShade
         /// <summary>ReShade 是原生注入，不在 BepInEx 插件表里：只看它那两个文件在不在。</summary>
         private static bool ProbeReShade()
         {
@@ -192,8 +178,6 @@ namespace KKPEHeightLock
             }
             catch (Exception) { return false; }
         }
-
-        // ---------------------------------------------------------------- 公用
 
         private static Assembly FindAssembly(string name)
         {

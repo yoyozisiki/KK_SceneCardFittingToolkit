@@ -2,12 +2,7 @@ using System;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 自然排序：「场景10」排在「场景9」之后，而不是排到「场景1」旁边。
-    ///
-    /// 以前场景卡、随机换人、Timeline 读取各写了一份完全一样的实现，
-    /// 现在统一到这里 —— 三处排序结果必须一致，否则同一个目录在两处显示的顺序会不一样。
-    /// </summary>
+    /// <summary>按数字大小比较文件名，使场景 9 排在场景 10 前。</summary>
     public static class NaturalSort
     {
         public static int Compare(string a, string b)

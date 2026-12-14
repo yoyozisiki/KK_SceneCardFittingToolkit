@@ -28,11 +28,13 @@ The sole entry point for creating scene card sets, integrating the functionality
 4. Addresses Charastudio memory growth issues; automatically saves export progress; resumes after restarting the game
 5. Pause, Exit
 
+The export window has tabs for scenes, characters, global skin and export settings. Select balanced random assignment under Characters. Export settings include a 0.8× speed preset and H.265. Defaults are 1× and H.264.
+
 ## 3.Keyboard Shortcuts
 
 1. O and P to switch between the previous and next scene cards
-2. Shift+Y to replace and save the current scene card
-3. Esc to exit export
+2. Ctrl+Y to back up and overwrite the current scene card
+3. Esc to pause or resume export
 4. Ctrl+Left Click to select all scene cards and character card folders
 
 ### Host Program

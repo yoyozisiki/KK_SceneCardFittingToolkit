@@ -12,7 +12,6 @@ namespace KKPEHeightLock
 {
     public static partial class ScenePlayerModule
     {
-        // ============ FSS 文件夹子场景 ============
 
         /// <summary>收集 FSS 候选角色(同文件夹下唯一的角色,且不在根)。</summary>
         public static void RefreshFSS()

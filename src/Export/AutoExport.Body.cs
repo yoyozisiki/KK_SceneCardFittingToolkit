@@ -7,7 +7,6 @@ namespace KKPEHeightLock
 {
     public static partial class AutoExport
     {
-        // ======================================================== 体型快照
         /// <summary>一套体型数据（角色卡或场景原角色身上的快照）。只处理 female。</summary>
         public class BodySnap
         {

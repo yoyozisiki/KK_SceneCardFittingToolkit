@@ -4,16 +4,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>
-    /// 左栏场景卡列表：大图标（类似 Windows 资源管理器）。
-    ///
-    /// 一个目录一屏：先摆子文件夹（图标 + 名字 + 卡片数），再摆这个目录里的卡
-    /// （缩略图 + 名字）。点文件夹进去，点卡片选中并勾选，左上角小方框单独切勾选。
-    /// 原来下方那条「预览 + 时长说明」整块去掉了 —— 大图标本身就当预览用，
-    /// 详细信息收到底部一行状态文本里。
-    ///
-    /// 状态（当前目录 / 滚动位置 / 上次选中的卡）都写进 cfg，重开面板接着看。
-    /// </summary>
+    /// <summary>绘制场景目录、卡片网格和选中状态。</summary>
     public static partial class AutoExportPanel
     {
         private static string _sceneDir = "";          // 当前目录（相对场景根，"" = 根）
@@ -28,7 +19,6 @@ namespace KKPEHeightLock
         private static bool _viewStateLoaded;
         private static string _pendingDir;      // 本帧点了文件夹：等这轮画完再切目录
 
-        // ---------------------------------------------------------------- 左栏
         private static void DrawSceneColumn(float bodyH, float colW)
         {
             LoadViewStateOnce();
@@ -105,7 +95,6 @@ namespace KKPEHeightLock
                 GUILayout.Width(colW), GUILayout.Height(_gridH));
             DrawSceneGrid(gridRect);
 
-            // 底部状态行（替代原来的预览块）
             GUILayout.Label(SceneStatusLine(), _labelSm, GUILayout.Height(18));
         }
 
@@ -117,10 +106,9 @@ namespace KKPEHeightLock
             string tl;
             try { tl = sel.TlSeconds > 0.01f ? "  ·  Timeline " + sel.TlSeconds.ToString("0.##") + "s" : ""; }
             catch (Exception) { tl = ""; }
-            return sel.name + "  ·  " + HumanSize(sel.size) + tl;
+            return sel.name + "  ·  " + Files.Human(sel.size) + tl;
         }
 
-        // ---------------------------------------------------------------- 数据
         private static void RefreshSceneView()
         {
             string key = (_search ?? "") + "\u0001" + _sceneDir + "\u0001" + SceneCatalog.Version;
@@ -169,7 +157,6 @@ namespace KKPEHeightLock
             }
         }
 
-        // ---------------------------------------------------------------- 网格
         private static void DrawSceneGrid(Rect view)
         {
             // 场景卡缩略图用更大的边长（卡片选择器仍是默认 132），画完恢复。
@@ -289,7 +276,6 @@ namespace KKPEHeightLock
             if (selected) TileGrid.DrawFrame(tile);
         }
 
-        // ---------------------------------------------------------------- 状态记忆
         private static void LoadViewStateOnce()
         {
             if (_viewStateLoaded) return;
