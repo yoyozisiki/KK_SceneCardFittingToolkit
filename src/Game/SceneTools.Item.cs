@@ -15,20 +15,9 @@ namespace KKPEHeightLock
     /// <summary>道具类场景操作：去无用球体 / 去遮挡物。</summary>
     public static partial class SceneTools
     {
-        /// <summary>KK 的球体资源名。</summary>
-        private const string SphereRendererKk = "item_O_Sphere";
-        /// <summary>KKS 的球体资源名（道具表 group=14 / no=1002 → p_koi_stu_glow00_00）。
-        /// 同一族还有 glow01~glow08（円柱/輪/リング/ペンライト），那些是正常装饰，不能一起藏。</summary>
-        private const string SphereRendererKks = "p_koi_stu_glow00_00";
-        private const int SphereGroup = 14;
-        private const int SphereNo = 1002;
-
         private static bool IsSphereRenderer(string name)
         {
-            if (string.IsNullOrEmpty(name)) return false;
-            if (name.StartsWith(SphereRendererKk, StringComparison.Ordinal)) return true;
-            if (name.StartsWith(SphereRendererKks, StringComparison.Ordinal)) return true;
-            return name.Contains("O_Sphere");
+            return HideRules.IsSphereName(name);
         }
 
         private static bool IsSphereItemInfo(Studio.OCIItem item)
@@ -36,7 +25,7 @@ namespace KKPEHeightLock
             try
             {
                 if (item.itemInfo == null) return false;
-                return item.itemInfo.group == SphereGroup && item.itemInfo.no == SphereNo;
+                return HideRules.IsSphereId(item.itemInfo.group, item.itemInfo.no);
             }
             catch (Exception) { return false; }
         }
@@ -81,11 +70,154 @@ namespace KKPEHeightLock
             return list;
         }
 
+        /// <summary>
+        /// 强制显示命中 [KeepVisible] 的对象（连被关掉的父级文件夹一起打开）。
+        /// 放在清场最后一步：它要盖过「去码/去球」和「卡里作者存成隐藏」两种来源。
+        /// 返回真正被打开的对象数。
+        /// </summary>
+        public static int KeepVisibleObjects()
+        {
+            int shown = 0;
+            try
+            {
+                HideRules.Load();
+                HideLog.Begin("[强制显示] [KeepVisible] 白名单");
+                var items = AllItems();
+                for (int i = 0; i < items.Count; i++)
+                {
+                    var item = items[i];
+                    if (item == null) continue;
+
+                    string path = TreePathNames(item);
+                    // 名字没在树上时（还没建节点）退回 renderer 名，别让规则漏判
+                    if (!HideRules.IsKeepVisible(path))
+                    {
+                        string rn = FirstRendererName(item);
+                        if (!HideRules.IsKeepVisible(rn)) continue;
+                    }
+
+                    bool wasHidden = !IsShown(item);
+
+                    // 父级文件夹：Studio 的 SetVisible 会连子节点一起显示（SetVisibleChild），
+                    // 强行打开父级会把整组东西放出来 —— 包括卡里刻意藏着的另一个 female。
+                    // 所以默认**不动父级**（open_parent = false），只切自己那一格。
+                    int opened = 0;
+                    if (HideRules.KeepVisibleOpenParent)
+                    {
+                        try
+                        {
+                            var node = item.treeNodeObject != null ? item.treeNodeObject.parent : null;
+                            int d = 0;
+                            while (node != null && d < 5)
+                            {
+                                if (IsCharacterNode(node)) break;   // 角色节点一律不碰
+                                bool vis = true;
+                                try { vis = node.visible; } catch (Exception) { }
+                                if (!vis) { node.SetVisible(true); opened++; }
+                                node = node.parent;
+                                d++;
+                            }
+                        }
+                        catch (Exception) { }
+                    }
+
+                    if (!wasHidden && opened == 0) continue;
+                    // 角色节点永远不在这里打开：那会把本该隐藏的 female 拉出来
+                    if (IsCharacterNode(item.treeNodeObject)) continue;
+                    try
+                    {
+                        if (wasHidden)
+                        {
+                            if (item.treeNodeObject != null) item.treeNodeObject.SetVisible(true);
+                            else item.visible = true;
+                        }
+                    }
+                    catch (Exception) { }
+
+                    shown++;
+                    Unsuppress(item);   // 白名单优先：别让它的显示轨道被静音
+                    // 父级被关着时提示一句，免得"怎么没显示"来回猜
+                    bool parentOff = false;
+                    if (!HideRules.KeepVisibleOpenParent)
+                    {
+                        try
+                        {
+                            var p = item.treeNodeObject != null ? item.treeNodeObject.parent : null;
+                            int d = 0;
+                            while (p != null && d < 5)
+                            {
+                                bool vis = true;
+                                try { vis = p.visible; } catch (Exception) { }
+                                if (!vis) { parentOff = true; break; }
+                                p = p.parent;
+                                d++;
+                            }
+                        }
+                        catch (Exception) { }
+                    }
+                    KKPEHeightLockPlugin.Log.LogMessage(
+                        "[显示] 强制显示「" + path + "」"
+                        + (wasHidden ? "（原本是关的）" : "")
+                        + (opened > 0 ? "，同时打开 " + opened + " 层被关的父级文件夹" : "")
+                        + (parentOff ? "（父级文件夹是关的，open_parent=false 没打开）" : ""));
+                    HideLog.Add("显示 " + path + "（原本" + (wasHidden ? "关" : "开")
+                        + "，开父级 " + opened + " 层" + (parentOff ? "，父级仍关" : "") + "）");
+                }
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("SceneTools.KeepVisibleObjects error: " + e.Message);
+            }
+            HideLog.Flush();
+            return shown;
+        }
+
+        /// <summary>这个树节点是不是某个角色（female/male）的根节点。角色节点绝不由清场逻辑开关。</summary>
+        private static bool IsCharacterNode(Studio.TreeNodeObject node)
+        {
+            if (node == null) return false;
+            try
+            {
+                var studio = Singleton<Studio.Studio>.Instance;
+                if (studio == null || studio.dicObjectCtrl == null) return false;
+                foreach (var kv in studio.dicObjectCtrl)
+                {
+                    var oc = kv.Value as Studio.OCIChar;
+                    if (oc == null) continue;
+                    if (ReferenceEquals(oc.treeNodeObject, node)) return true;
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
+
+        private static bool IsShown(Studio.OCIItem item)
+        {
+            try
+            {
+                if (item.treeNodeObject != null) return item.treeNodeObject.visible;
+                return item.visible;
+            }
+            catch (Exception) { return true; }
+        }
+
+        private static string FirstRendererName(Studio.OCIItem item)
+        {
+            try
+            {
+                if (item.objectItem == null) return null;
+                var rs = item.objectItem.GetComponentsInChildren<Renderer>(true);
+                return (rs != null && rs.Length > 0 && rs[0] != null) ? rs[0].name : null;
+            }
+            catch (Exception) { return null; }
+        }
+
         /// <summary>隐藏工作室里的无用球体(灯光/阴影辅助球)。只隐藏不删除，树里还能点回来。</summary>
         public static void RemoveUselessSpheres()
         {
             try
             {
+                HideRules.Load();
                 var items = AllItems();
                 int removed = 0, scanned = 0, hit = 0, already = 0;
                 foreach (var item in items)
@@ -95,20 +227,42 @@ namespace KKPEHeightLock
                     {
                         var rs = item.objectItem.GetComponentsInChildren<Renderer>(true);
                         if (rs == null || rs.Length == 0) continue;
-                        var r0 = rs[0];
-                        if (r0 == null) continue;
 
+                        // 判球要「半数以上渲染器都是球体名字」：只要子树里有球就算的话，
+                        // 挂了球当装饰/液体的父级道具（bike 那类）会被整个藏掉。
+                        // 道具编号精确命中的（14:1002）仍然无条件算。
                         bool byId = IsSphereItemInfo(item);
-                        if (!byId && !IsSphereRenderer(r0.name)) continue;
+                        int named = 0, total = 0;
+                        string firstHit = null;
+                        for (int k = 0; k < rs.Length; k++)
+                        {
+                            var rk = rs[k];
+                            if (rk == null) continue;
+                            total++;
+                            if (!IsSphereRenderer(rk.name)) continue;
+                            named++;
+                            if (firstHit == null) firstHit = rk.name;
+                        }
+                        if (total == 0) continue;
+                        if (!byId && !(named > 0 && named * 2 >= total)) continue;
 
                         hit++;
 
-                        if (!item.visible) { already++; continue; }
-                        // 必须走树节点的 SetVisible(false)：它会设 m_Visible → 回调 onVisible
-                        // → 才真正把 OCIItem.visible 置 false 并更新树上的眼睛图标。
+                        // 白名单优先：命中了 [KeepVisible] 的碰都不碰
+                        string path = TreePathNames(item);
+                        if (HideRules.IsKeepVisible(path)) continue;
+
+                        if (!item.visible) { already++; Suppress(item); continue; }
+                        // 只藏不删：删除不可逆，误判一次就找不回来。
+                        // 走树节点才会同步眼睛图标和 OCIItem.visible。
                         if (item.treeNodeObject != null) item.treeNodeObject.SetVisible(false);
                         else item.visible = false;
                         removed++;
+                        Suppress(item);
+                        if (removed <= 10)
+                            KKPEHeightLockPlugin.Log.LogMessage(
+                                "[去球] 藏「" + path + "」← "
+                                + (byId ? "道具编号 14:1002" : ("渲染器 " + named + "/" + total + " 叫 " + firstHit)));
                     }
                     catch (Exception) { }
                 }
@@ -130,6 +284,7 @@ namespace KKPEHeightLock
         public static void RemoveObstructions()
         {
             int capsule = 0, text = 0;
+            HideRules.Load();
             try
             {
                 // ---- 1) 胶囊遮挡道具
@@ -152,14 +307,18 @@ namespace KKPEHeightLock
                             }
                             catch (Exception) { }
                         }
-                        if (!IsCapsuleObstruction(nm)) continue;
-                        if (!item.visible) continue;
-                        // 走树节点才能同步眼睛图标；没有树节点就直接改 visible
+                        if (!HideRules.IsCapsuleName(nm)) continue;
+                        string cpath = TreePathNames(item);
+                        if (HideRules.IsKeepVisible(cpath)) continue;
+
+                        // 只藏不删，理由同去球
+                        if (!item.visible) { Suppress(item); continue; }
                         if (item.treeNodeObject != null) item.treeNodeObject.SetVisible(false);
                         else item.visible = false;
+                        Suppress(item);
                         capsule++;
                         KKPEHeightLockPlugin.Log.LogMessage(
-                            $"SceneTools: 隐藏胶囊遮挡「{nm}」(group={SafeGroup(item)}, no={SafeNo(item)})");
+                            $"[去遮挡] 藏胶囊「{nm}」(group={SafeGroup(item)}, no={SafeNo(item)})");
                     }
                     catch (Exception) { }
                 }
@@ -190,7 +349,7 @@ namespace KKPEHeightLock
                         try { if (!go.scene.IsValid()) continue; } catch (Exception) { }
                         string n = go.name;
                         if (string.IsNullOrEmpty(n)) continue;
-                        if (!n.StartsWith("-Text Plugin", StringComparison.Ordinal)) continue;
+                        if (!HideRules.IsTextObject(n)) continue;
                         if (!go.activeSelf) continue;
                         go.SetActive(false);
                         text++;
@@ -215,20 +374,6 @@ namespace KKPEHeightLock
         private static int SafeNo(Studio.OCIItem item)
         {
             try { return item.itemInfo.no; } catch (Exception) { return -1; }
-        }
-
-        /// <summary>
-        /// 名字是不是「胶囊」遮挡道具。KKS 的显示名会随游戏语言变，所以四种语言都认：
-        /// 日语 カプセル / 韩语 캡슐 / 中文 胶囊 / 英语 Capsule。
-        /// </summary>
-        private static bool IsCapsuleObstruction(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return false;
-            if (name.IndexOf("カプセル", StringComparison.Ordinal) >= 0) return true;
-            if (name.IndexOf("캡슐", StringComparison.Ordinal) >= 0) return true;
-            if (name.IndexOf("胶囊", StringComparison.Ordinal) >= 0) return true;
-            if (name.IndexOf("capsule", StringComparison.OrdinalIgnoreCase) >= 0) return true;
-            return false;
         }
     }
 }

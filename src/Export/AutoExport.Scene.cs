@@ -551,6 +551,36 @@ namespace KKPEHeightLock
         }
 
         /// <summary>
+        /// 摘掉「衣服动骨」上引用的场景独立碰撞体（[J694] Dynamic Bone Collider 之类）。
+        /// 不碰动骨本身：只断吸附，衣服照常摆动，角色自己的碰撞体保留，所以不穿模。
+        /// </summary>
+        internal static int DetachClothColliders()
+        {
+            return ClothColliderDetach.DetachAll(CollectFemaleControls());
+        }
+
+        /// <summary>
+        /// 放大「角色自身」碰撞体（骨盆/大腿/小腿）半径，治裙子插进腿里。
+        /// factor = 1 不处理；boneFilter = 逗号分隔的骨骼关键字（空 = kosi,thigh,leg）。
+        /// </summary>
+        internal static int ScaleBodyColliders(float factor, string boneFilter)
+        {
+            return BodyColliderScale.ApplyAll(CollectFemaleControls(), factor, boneFilter);
+        }
+
+        private static List<ChaControl> CollectFemaleControls()
+        {
+            var chars = CollectFemales();
+            var ctrls = new List<ChaControl>();
+            for (int i = 0; i < chars.Count; i++)
+            {
+                var ci = chars[i] != null ? chars[i].charInfo : null;
+                if (ci != null) ctrls.Add(ci);
+            }
+            return ctrls;
+        }
+
+        /// <summary>
         /// 收集要应用服装 / 体型的 female（含隐藏角色：换装卡里它们会入场，
         /// 必须同一套衣服、同一套体型）。
         /// </summary>

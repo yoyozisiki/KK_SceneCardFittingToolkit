@@ -34,6 +34,9 @@ namespace KKPEHeightLock
             Instance = this;
             Cfg.Bind(Config, Logger);
             InstallPatches();
+            // 启动就把隐藏规则读进来（首次会生成默认文件），别等第一次去码才发现路径在哪
+            try { HideRules.Load(); }
+            catch (Exception e) { Logger.LogWarning("隐藏规则加载失败：" + e.Message); }
             Logger.LogInfo($"{PluginName} v{Version} loaded, bone: {Cfg.BoneName.Value}, "
                 + $"mode: {Cfg.LockMode.Value}, enabled: {Cfg.Enabled.Value}");
         }

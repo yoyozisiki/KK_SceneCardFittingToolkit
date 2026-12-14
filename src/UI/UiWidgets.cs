@@ -236,11 +236,19 @@ namespace KKPEHeightLock
                 _floatEdit.Remove(e);                      // 失焦：回到配置值显示
             }
 
-            // 结尾是小数点时先不提交，否则 "0." 会被当成 0
+            // 结尾是小数点时先不提交，否则 "0." 会被当成 0。
+            // 小数一律按 InvariantCulture 解析，并把逗号当小数点 —— 输入法/区域设置
+            // 给出 "1,3" 时也能收，不然只有整数看起来像"输入无效"。
             float v;
-            if (!s.TrimEnd().EndsWith(".")
-                && float.TryParse(s, out v) && v >= 0f && v <= 99999f)
-                e.Value = v;
+            string p = s.Trim();
+            if (!p.EndsWith("."))
+            {
+                p = p.Replace(',', '.');
+                if (float.TryParse(p, System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out v)
+                    && v >= 0f && v <= 99999f)
+                    e.Value = v;
+            }
         }
 
         // ---------------------------------------------------------------- 小工具

@@ -95,6 +95,12 @@ namespace KKPEHeightLock
         internal static ConfigEntry<float> ExportMinShadowPower;
         /// <summary>全局 female 皮肤卡（相对 UserData 或绝对路径；空 = 不应用）。</summary>
         internal static ConfigEntry<string> ExportGlobalSkinCard;
+        /// <summary>裙子/腿穿模：角色自身碰撞体半径倍率（1 = 不处理）。</summary>
+        internal static ConfigEntry<float> ExportSkirtColliderScale;
+        /// <summary>参与放大的骨骼关键字（逗号分隔）。</summary>
+        internal static ConfigEntry<string> ExportSkirtColliderBones;
+        /// <summary>导出前关掉工作室的泛光（System → 画面效果 → 泛光）。</summary>
+        internal static ConfigEntry<bool> ExportRemoveBloom;
 
         private static ManualLogSource _log;
 
@@ -235,6 +241,10 @@ namespace KKPEHeightLock
                 "导出前去掉场景里的马赛克/圣光材质。");
             ExportRemoveSpheres = config.Bind("AutoExport", "RemoveSpheres", true,
                 "导出前隐藏场景里的无用辅助球。");
+            ExportRemoveBloom = config.Bind("AutoExport", "RemoveBloom", false,
+                "导出前关掉工作室的「System → 画面效果 → 泛光」(Bloom)。\n"
+                + "泛光是挂在相机上的后处理，插件会把它整个停用并清零强度；"
+                + "不动场景灯光，也不动 ReShade。默认关 —— 关掉泛光会明显改变画面观感。");
             ExportGlobalSkinCard = config.Bind("AutoExport", "GlobalSkinCard",
                 "chara/female/151579669_p3.png",
                 "全局 female 皮肤卡：替换 female 之后，把这张卡的 face + body（皮肤/五官）套给所有 female。\n"
@@ -264,6 +274,15 @@ namespace KKPEHeightLock
                 "替换 female 之后、开录之前等多少秒让动态骨骼（头发/裙子/胸部）稳下来。"
                 + "旧脚本这一段是「等主线程闲下来 + 日志安静 1 秒」再加换装/去码，前后好几秒；"
                 + "给太短成片开头头发会向上飞。");
+            ExportSkirtColliderScale = config.Bind("AutoExport", "SkirtColliderScale", 1.3f,
+                new ConfigDescription("裙子/腿穿模：把角色自身碰撞体（骨盆/大腿/小腿）的半径放大到几倍。\n"
+                    + "1 = 不处理；1.3~1.6 是常见有效区间，再大裙子会明显浮起来。\n"
+                    + "只改半径，不动碰撞体高度和内外方向；以首次见到的半径为基准，反复导出不会越乘越大。",
+                    new AcceptableValueRange<float>(1f, 3f)));
+            ExportSkirtColliderBones = config.Bind("AutoExport", "SkirtColliderBones",
+                BodyColliderScale.DefaultBones,
+                "上面那一项作用于哪些骨骼（逗号分隔，匹配骨骼名及向上两级父级）。\n"
+                + "默认 kosi(骨盆) + thigh(大腿) + leg(小腿/膝)。留空 = 用默认值。");
             ExportFps = config.Bind("AutoExport", "Fps", 60,
                 "录制/导出帧率。");
             ExportOutfit = config.Bind("AutoExport", "Outfit", -1,

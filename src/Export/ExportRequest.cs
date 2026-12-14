@@ -35,10 +35,13 @@ namespace KKPEHeightLock
 
             o.Decensor = Cfg.ExportDecensor.Value;
             o.RemoveSpheres = Cfg.ExportRemoveSpheres.Value;
+            o.RemoveBloom = Cfg.ExportRemoveBloom.Value;
             o.MaleAlpha = Cfg.ExportMaleAlpha.Value;
             o.MaleAlphaEnabled = Cfg.ExportMaleAlphaEnabled.Value;
             o.ClampCharLight = Cfg.ExportClampCharLight.Value;
             o.MinShadowPower = Cfg.ExportMinShadowPower.Value;
+            o.SkirtColliderScale = Mathf.Max(1f, Cfg.ExportSkirtColliderScale.Value);
+            o.SkirtColliderBones = Cfg.ExportSkirtColliderBones.Value;
             o.GlobalSkinCard = ResolveUserDataPath(Cfg.ExportGlobalSkinCard.Value);
             o.MinSeconds = Cfg.ExportMinSeconds.Value;
             o.FadeSeconds = Cfg.ExportFadeSeconds.Value;

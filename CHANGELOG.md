@@ -13,6 +13,33 @@
 
 ---
 
+## 未发布（BP Auto-Target 刷新）
+
+### 新增：出片 / 存卡前刷新 BP 的 Auto-Target
+
+场景卡里的这一项存在角色卡扩展数据里（`DanAutoTarget`，`0 = Off`，`1 = 第二项`）。
+换人、换卡、重载角色之后 BP 会退回 `Off`，而 `Off` 时它自己的 `CheckAutoTarget`
+第一步就 return、不再自愈 —— 表现就是 male 的部件停在默认姿态，出片和打开卡都是错的。
+
+- `Integrations/BetterPenetration/BpAutoTarget.cs`（新增）：反射 `Core_BetterPenetration.BetterPenetrationController`，
+  依次做「没初始化就 `InitializeDanAgent`」→「`Off` 改成第二项」→「**切到第 3 项 → 调 `CheckAutoTarget`
+  → 切回第二项再调一次**」（照手动切换的做法；不切第 4 项、不清约束数组、不做 `ClearDanAgent` 重建，
+  那几条会在 female 身上叠约束/残留 oral 分支的碰撞）→ 调 `OnCardBeingSaved` 把新值写回角色卡扩展数据。
+  调 `CheckAutoTarget` 前临时放大 `DanAgent.m_baseDanLength`（BP 只认几厘米内的目标），调完还原。
+  只处理 male；用非 BP 部件（找不到目标子骨）的直接跳过，不改数值。每个 male 打一行：
+  初始化结果、前后值、绑定到的目标骨、是否写回。
+- `Export/Pipeline/CardPrepareStages.cs`：刷新放在 `SkinStage` **最末尾**（预览交回画面前、开录前）——
+  这一步之前的换人/换材质都会触发重载并重读 Auto-Target，早刷会被覆盖；预览和正式出片都能走到。
+  改完留 8 帧给节点约束把骨骼拖到位。
+- `Game/SceneSaver.cs`：覆盖保存（Ctrl+Y）前也刷一次，留 6 帧再存 —— 避免把 `Off` 写进卡里。
+- `Integrations/PluginProbe.cs`：启动时多报一行 BP 可用性与版本；不可用时说明「不刷新」。
+
+**验证**：`dotnet build -c Release` 0 error / 3 warning（VRGIN 那 3 条历史既有），已自动部署到
+游戏目录与 `output/`。游戏内待回归：同一张本来 `Off` 的卡 → 出片时部件是否归位、
+存卡后重开是否仍不是 `Off`（日志关键字 `[BP] Auto-Target 已刷新`）。
+
+---
+
 ## 未发布（当前源码，版本号不变）
 
 ### 架构：第三方集成层 + 单卡阶段链 + 导出会话（纯重构，行为不变）

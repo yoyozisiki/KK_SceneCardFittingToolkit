@@ -85,6 +85,27 @@ namespace KKPEHeightLock
                 }
             }
 
+            // Auto-Target 是跟着角色卡数据落盘的：Off 一旦存进去，下次打开就是错的姿态。
+            // 存之前先按手动切换的顺序刷一遍（切第 3/4 项再切回来），留几帧再存。
+            if (BpAutoTarget.Available)
+            {
+                IEnumerator bp = null;
+                try { bp = BpAutoTarget.RefreshCo(); }
+                catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning("[BP] 存卡前刷新失败：" + e.Message); }
+                if (bp != null)
+                {
+                    while (true)
+                    {
+                        bool moved;
+                        try { moved = bp.MoveNext(); }
+                        catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning("[BP] 存卡前刷新中断：" + e.Message); break; }
+                        if (!moved) break;
+                        yield return bp.Current;
+                    }
+                }
+                for (int f = 0; f < 4; f++) yield return null;
+            }
+
             int objs = 0;
             try
             {

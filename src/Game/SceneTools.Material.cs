@@ -551,17 +551,26 @@ namespace KKPEHeightLock
             string hiddenLog = "";
             try
             {
+                HideRules.Load();
+                HideLog.Begin("[去码] 隐藏记录");
                 var studio = Singleton<Studio.Studio>.Instance;
                 if (studio == null || studio.dicObjectCtrl == null) return;
 
                 Shader alphaShader = null;
-                foreach (var kv in studio.dicObjectCtrl)
+                // 先拷一份：删除对象会改 dicObjectCtrl，直接在 foreach 里删会抛
+                // InvalidOperationException，把后面所有对象都跳过。
+                var snapshot = new List<Studio.ObjectCtrlInfo>(studio.dicObjectCtrl.Values);
+                foreach (var oci in snapshot)
                 {
-                    var oci = kv.Value;
                     if (oci == null) continue;
 
                     // ---- 1) 材质级：像素马赛克 / 圣光模糊
+                    // 材质命中只做「把马赛克效果压掉」，默认**不**作为隐藏整个对象的理由：
+                    // 模型自带材质名叫 censorship（epenis 那套阴茎模型就是这样）会把整个人藏掉，
+                    // 连带父级道具（例：Exercise Bike）一起消失。要恢复旧行为，
+                    // 在规则文件 [Censor] 段写 mat_hides_object = true。
                     bool censorMat = false;
+                    string matchedMat = null;
                     var item = oci as Studio.OCIItem;
                     if (item != null && item.objectItem != null)
                     {
@@ -582,17 +591,20 @@ namespace KKPEHeightLock
                                         string name = mat.name.Replace("(Instance)", "").Trim();
                                         string shader = mat.shader != null ? (mat.shader.name ?? "") : "";
 
-                                        if (IsCensorName(name) || IsCensorName(shader)) censorMat = true;
+                                        if (HideRules.IsCensorName(name) || HideRules.IsCensorName(shader))
+                                        {
+                                            censorMat = true;
+                                            if (matchedMat == null) matchedMat = name;
+                                        }
 
-                                        // 像素马赛克：shader 是 Custom/Pixelate → PixelSize 设为 1
-                                        if (mat.shader != null && shader == "Custom/Pixelate")
+                                        // 像素马赛克：shader 命中规则 → PixelSize 设为 1
+                                        if (mat.shader != null && HideRules.IsPixelateShader(shader))
                                         {
                                             mat.SetFloat("PixelSize", 1f);
                                             matFixed++;
                                         }
-                                        // 圣光/模糊：材质名以 CensorEffectMat 或 blur_ 开头 → 换透明 shader 并 alpha=0
-                                        else if (name.StartsWith("CensorEffectMat", StringComparison.Ordinal)
-                                              || name.StartsWith("blur_", StringComparison.Ordinal))
+                                        // 圣光/模糊：材质名命中「圣光材质前缀」规则 → 换透明 shader 并 alpha=0
+                                        else if (HideRules.IsCensorMaterial(name))
                                         {
                                             if (alphaShader == null)
                                                 alphaShader = Shader.Find("Shader Forge/main_item_studio_alpha");
@@ -607,17 +619,30 @@ namespace KKPEHeightLock
                         catch (Exception) { }
                     }
 
-                    // ---- 2) 名字级：树节点（含父级目录）命中关键词 → 整块藏掉
+                    // ---- 2) 名字级：树节点（含父级目录）命中关键词 → 整块删掉
                     string treePath = TreePathNames(oci);
-                    if (!censorMat && !IsCensorName(treePath)) continue;
+                    bool byName = HideRules.IsCensorName(treePath);
+                    bool byMat = HideRules.MatHidesObject && censorMat;
+                    if (!byName && !byMat) continue;
+
+                    // 白名单优先
+                    if (HideRules.IsKeepVisible(treePath)) continue;
 
                     bool visible = true;
                     try { visible = oci.treeNodeObject == null || oci.treeNodeObject.visible; }
                     catch (Exception) { }
-                    if (!visible) { already++; continue; }
+                    if (!visible) { already++; Suppress(oci); continue; }
 
+                    // 只藏不删：删除不可逆，规则误判一次就找不回来
                     if (!HideObject(oci)) continue;
                     hidden++;
+                    Suppress(oci);
+                    // 为什么藏的，写清楚 —— 下次再有人问"这个怎么也藏了"直接看日志
+                    string why = byName ? "名字命中" : ("材质「" + matchedMat + "」");
+                    if (hidden <= 10)
+                        KKPEHeightLockPlugin.Log.LogMessage(
+                            "[去码] 藏「" + (treePath.Length > 0 ? treePath : "?") + "」← " + why);
+                    HideLog.Add("藏 " + (treePath.Length > 0 ? treePath : "?") + " ← " + why);
                     if (hiddenLog.Length < 400)
                         hiddenLog += (hiddenLog.Length > 0 ? " | " : "") + (treePath.Length > 0 ? treePath : "?");
                 }
@@ -630,22 +655,8 @@ namespace KKPEHeightLock
             KKPEHeightLockPlugin.Log.LogMessage(
                 $"SceneTools: 去码 改了 {matFixed} 个材质，隐藏遮挡物 {hidden} 个（原本已隐藏 {already}）"
                 + (hiddenLog.Length > 0 ? "：" + hiddenLog : ""));
-        }
-
-        /// <summary>遮挡物关键词：树节点名、材质名、shader 名只要含其中一个就算马赛克。</summary>
-        private static readonly string[] CensorKeys =
-        {
-            "censorship", "censor", "mosaic", "pixelate",
-            "モザイク", "馬賽克", "马赛克", "圣光", "聖光"
-        };
-
-        private static bool IsCensorName(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return false;
-            string low = s.ToLowerInvariant();
-            for (int i = 0; i < CensorKeys.Length; i++)
-                if (low.IndexOf(CensorKeys[i], StringComparison.Ordinal) >= 0) return true;
-            return false;
+            HideLog.Add("材质处理 " + matFixed + " 个，隐藏 " + hidden + " 个，原本已隐藏 " + already);
+            HideLog.Flush();
         }
 
         /// <summary>取对象在场景树里的名字链（自己 + 最多 4 层父级），用来认场景作者建的遮挡文件夹。</summary>

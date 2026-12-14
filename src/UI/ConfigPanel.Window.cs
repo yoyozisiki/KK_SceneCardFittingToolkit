@@ -293,6 +293,12 @@ public static partial class ConfigPanel
                 SceneTools.RemoveUselessSpheres();
             if (GUILayout.Button(L10n.T("一键去马赛克"), GUILayout.Height(36)))
                 SceneTools.DecensorScene();
+            // [KeepVisible] 白名单里的对象强行显示（去码/去球结束后按一下，确认没被误藏）
+            if (GUILayout.Button(L10n.T("强制显示白名单对象"), GUILayout.Height(36)))
+                SceneTools.KeepVisibleObjects();
+            // 画面效果 → 泛光：相机上的 Bloom 后处理，一键停掉
+            if (GUILayout.Button(L10n.T("一键去泛光"), GUILayout.Height(36)))
+                SceneTools.RemoveBloom();
             Cfg.AutoRemoveSpheres.Value = GUILayout.Toggle(Cfg.AutoRemoveSpheres.Value, L10n.T("加载场景时自动去无用球体"));
             Cfg.AutoDecensor.Value = GUILayout.Toggle(Cfg.AutoDecensor.Value, L10n.T("加载场景时自动去马赛克"));
 

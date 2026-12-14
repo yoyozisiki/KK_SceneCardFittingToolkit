@@ -32,6 +32,9 @@ namespace KKPEHeightLock
         public bool Decensor = true;
         public bool RemoveSpheres = true;
 
+        /// <summary>导出前关掉工作室泛光（System → 画面效果 → 泛光）。</summary>
+        public bool RemoveBloom;
+
         /// <summary>时长下限（秒）：正片 = max(Timeline 秒数, MinSeconds)，短卡循环补齐。</summary>
         public float MinSeconds = 5f;
 
@@ -82,6 +85,12 @@ namespace KKPEHeightLock
 
         /// <summary>KKUSSitem 材质的 ShadowPower 下限；0 = 不处理。</summary>
         public float MinShadowPower = 0.85f;
+
+        /// <summary>裙子/腿穿模：角色自身碰撞体（骨盆/大腿/小腿）半径倍率；1 = 不处理。</summary>
+        public float SkirtColliderScale = 1f;
+
+        /// <summary>参与放大的骨骼关键字（逗号分隔）；空 = 默认 kosi,thigh,leg。</summary>
+        public string SkirtColliderBones = "kosi,thigh,leg";
 
         /// <summary>淡入淡出总共额外录多少秒（首尾各 FadeSeconds）。</summary>
         public float FadePad

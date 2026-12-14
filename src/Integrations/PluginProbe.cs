@@ -21,6 +21,7 @@ namespace KKPEHeightLock
         internal static bool Timeline { get; private set; }
         internal static bool Kkpe { get; private set; }
         internal static bool ReShade { get; private set; }
+        internal static bool BetterPenetration { get; private set; }
 
         internal static void Run()
         {
@@ -32,6 +33,7 @@ namespace KKPEHeightLock
             Timeline = ProbeTimeline();
             Kkpe = ProbeKkpe();
             ReShade = ProbeReShade();
+            BetterPenetration = ProbeBetterPenetration();
 
             if (!VideoExport)
                 AutoExport.Log("[集成] VideoExport 不可用 → 批量导出无法开始（录制通路没了）");
@@ -39,6 +41,8 @@ namespace KKPEHeightLock
                 AutoExport.Log("[集成] Timeline 不可用 → 时长退回下限，短卡循环补齐");
             if (!Kkpe)
                 AutoExport.Log("[集成] KKPE 不可用 → 碰撞体误吸附修复、身高锁都会跳过");
+            if (!BetterPenetration)
+                AutoExport.Log("[集成] BetterPenetration 不可用 → 出片/存卡前不刷新 Auto-Target");
             if (!ReShade)
                 AutoExport.Log("[集成] ReShade 不可用 → 成片没有泛光/暗角（不影响导出）");
         }
@@ -128,8 +132,47 @@ namespace KKPEHeightLock
             return true;
         }
 
-        // ---------------------------------------------------------------- ReShade
+        // ---------------------------------------------------------------- BetterPenetration
 
+        /// <summary>只认 Studio 侧的控制器：出片和存卡用的都是它的 Auto-Target。</summary>
+        private static bool ProbeBetterPenetration()
+        {
+            Assembly a = FindAssembly("KKS_Studio_BetterPenetration") ?? FindAssembly("KK_Studio_BetterPenetration");
+            if (a == null)
+            {
+                AutoExport.Log("[集成] BetterPenetration：没找到（未安装或未加载）");
+                return false;
+            }
+            if (!BpAutoTarget.Available)
+            {
+                AutoExport.Log("[集成] BetterPenetration " + PluginVersion(a) + "：版本对不上（控制器/属性找不到）→ 自动刷新跳过");
+                return false;
+            }
+            AutoExport.Log("[集成] BetterPenetration " + PluginVersion(a) + "：可用（出片/存卡前会刷新 Auto-Target）");
+            return true;
+        }
+
+        /// <summary>
+        /// 打 [BepInPlugin] 里写的版本（BP 官方 5.x 是 5.1.x，我们自编的 4.5.5.0 也是这个值）。
+        /// 程序集版本对我们自己编的 dll 是 1.0.0.0，没有参考意义。
+        /// </summary>
+        private static string PluginVersion(Assembly a)
+        {
+            try
+            {
+                foreach (var at in a.GetCustomAttributes(false))
+                {
+                    if (at == null || at.GetType().Name != "BepInPlugin") continue;
+                    var p = at.GetType().GetProperty("Version");
+                    string v = p != null ? p.GetValue(at, null) as string : null;
+                    if (!string.IsNullOrEmpty(v)) return "v" + v;
+                }
+            }
+            catch (Exception) { }
+            return Ver(a);
+        }
+
+        // ---------------------------------------------------------------- ReShade
         /// <summary>ReShade 是原生注入，不在 BepInEx 插件表里：只看它那两个文件在不在。</summary>
         private static bool ProbeReShade()
         {

@@ -240,6 +240,14 @@ namespace KKPEHeightLock
             GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
+            Cfg.ExportRemoveBloom.Value = GUILayout.Toggle(
+                Cfg.ExportRemoveBloom.Value, L10n.T("  去泛光(画面效果)"), _toggle,
+                GUILayout.Width(190), GUILayout.Height(28));
+            GUILayout.Label(L10n.T("关掉相机上的 Bloom 后处理，会明显影响观感"), _labelSm,
+                GUILayout.Height(28));
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
             Cfg.ExportMerge.Value = GUILayout.Toggle(
                 Cfg.ExportMerge.Value, L10n.T("  合并成一个视频"), _toggle,
                 GUILayout.Width(190), GUILayout.Height(28));
@@ -289,6 +297,25 @@ namespace KKPEHeightLock
             FloatField(Cfg.ExportMinShadowPower, 58);
             GUILayout.Label(L10n.T("仅 KKUSSitem 衣物，0 = 不处理"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
+
+            HLine();
+
+            // 裙子/腿穿模：放大角色自身碰撞体半径（放最下面，前面都是常用项）
+            GUILayout.Label(L10n.T("裙子/腿穿模"), _labelBold);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("腿部碰撞体"), _label, GUILayout.Width(96), GUILayout.Height(24));
+            FloatField(Cfg.ExportSkirtColliderScale, 58);
+            GUILayout.Label("× " + L10n.T("半径，1 = 不处理"), _labelSm, GUILayout.Height(24));
+            // 文本框旁边再来个滑条：输入框万一被输入法/焦点问题挡住，拖也能调
+            float sk = Cfg.ExportSkirtColliderScale.Value;
+            float skNew = GUILayout.HorizontalSlider(sk, 1f, 3f,
+                GUILayout.Width(150), GUILayout.Height(20));
+            if (Math.Abs(skNew - sk) > 0.005f)
+                Cfg.ExportSkirtColliderScale.Value = Mathf.Round(skNew * 100f) / 100f;
+            GUILayout.Label(sk.ToString("0.00"), _labelSm, GUILayout.Width(44), GUILayout.Height(24));
+            GUILayout.EndHorizontal();
+            GUILayout.Label(L10n.T("放大骨盆/大腿/小腿碰撞体，治裙子插进腿里（1.3~1.6 常见有效）"),
+                _labelSm);
 
             GUILayout.EndScrollView();
 
