@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.2.0";
+        public const string Version = "3.3.0";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;

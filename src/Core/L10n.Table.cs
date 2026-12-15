@@ -10,7 +10,15 @@ namespace KKPEHeightLock
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "0 = 不处理", "0 = off" },
-                { "实验性 AZ 替换（女性服装、头发、饰品）", "Experimental AZ for female clothing, hair and accessories" },
+                { "柔光高光（女性服装、头发、饰品）", "Glossy clothing, hair and accessories" },
+                { "PMX 外观 · 全部 female（实验）", "PMX appearance · All female characters (experimental)" },
+                { "扫描 UserData/chara", "Scan UserData/chara" },
+                { "关闭 PMX", "Disable PMX" },
+                { "未找到 PMX", "No PMX files found" },
+                { "应用到当前场景的女性角色", "Apply to women in the current scene" },
+                { "套用到选中的女性或导入道具", "Apply to selected women or imported items" },
+                { "暗部补光 / PMX", "Shadow fill / PMX" },
+                { "高光", "Highlights" },
                 { "部件隐藏", "Hide parts" },
                 { "编辑 INI", "Edit INI" },
                 { "重新加载", "Reload" },

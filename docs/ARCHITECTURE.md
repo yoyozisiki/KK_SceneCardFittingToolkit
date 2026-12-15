@@ -28,7 +28,7 @@
 | 3 | ClothesStage | 应用套装、部件状态，恢复体型。 |
 | 4 | PoseStage | 换人后定位到开头，播放三帧再暂停，解除衣服动骨对外部碰撞体的引用。 |
 | 5 | SkirtColliderStage | 按配置调整角色指定骨骼上的碰撞体半径。 |
-| 6 | SceneCleanupStage | 按选项清理道具、关闭 Bloom、限制角色灯与衣物阴影、处理透明度，跳过 KeepVisible 对象并静音被隐藏道具的显隐轨道。 |
+| 6 | SceneCleanupStage | 按选项清理道具、关闭 Bloom、限制角色灯与衣物阴影、处理透明度，静音被隐藏道具的显隐轨道。 |
 | 7 | SkinStage | 应用全局皮肤并补写，等待物理稳定，恢复景深，刷新 BP 目标，处理鞋袜腿片与腰饰，再检查皮肤亮度。预览省略物理等待。 |
 | 8 | TimingStage | 读取 Timeline 时长，应用时长下限与头尾补时，配置 VideoExport。 |
 | 9 | CaptureStage | 开录前设置黑场，按已采帧数推进淡入淡出，短卡循环，结束后恢复界面。 |
@@ -37,7 +37,7 @@
 ## 修改时需要保留的行为
 
 - [SkinMaterialCache](../src/Export/SkinMaterialCache.cs) 将模板卡的 MaterialEditor 编辑缓存到游戏的 `BepInEx/config/SkinCache/`。首次应用使用 `ReloadNoAsync(true, true, true, false)` 保留头部与表情组件。补写材质时不要重新加载头部，以免破坏 Timeline 口型。
-- [HideRules](../src/Core/HideRules.cs) 读取 `BepInEx/config/kk_scenecardfittingtoolkit_hide_rules.ini`。道具只隐藏，保留场景对象。KeepVisible 仅跳过清理，保留原有显隐和轨道。スフィア(通常) 和 スフィア(影) 分别按完整节点名匹配去码和辅助球规则。排查误判查看同目录的 `kk_scenecardfittingtoolkit_hide.log`。
+- [HideRules](../src/Core/HideRules.cs) 读取 `BepInEx/config/kk_scenecardfittingtoolkit_hide_rules.ini`。道具只隐藏，保留场景对象。スフィア(通常) 和 スフィア(影) 分别按完整节点名匹配去码和辅助球规则。排查误判查看同目录的 `kk_scenecardfittingtoolkit_hide.log`。
 - LateUpdate 执行时间轴暂停控制、身体锁定和外部命令轮询。OnGUI 先绘制淡入淡出黑场，再判断是否隐藏插件界面。ReShade 预设由插件只读检查。
 
 ## 续导与内存监控

@@ -20,15 +20,9 @@ namespace KKPEHeightLock
             HideRules.Load();
             foreach (var item in AllItems())
             {
-                if (!HideRules.IsItem(item.treeNodeObject?.textName?.Trim()) || IsProtectedItem(item)) continue;
+                if (!HideRules.IsItem(item.treeNodeObject?.textName?.Trim())) continue;
                 if (!item.visible || HideObject(item)) Suppress(item);
             }
-        }
-
-        private static bool IsProtectedItem(Studio.OCIItem item)
-        {
-            return HideRules.IsKeepVisible(TreePathNames(item))
-                || HideRules.IsKeepVisible(item.objectItem?.name);
         }
 
         private static bool IsSphereRenderer(string name)
@@ -124,9 +118,7 @@ namespace KKPEHeightLock
 
                         hit++;
 
-                        // 白名单优先：命中了 [KeepVisible] 的碰都不碰
                         string path = TreePathNames(item);
-                        if (IsProtectedItem(item)) continue;
 
                         if (!item.visible) { already++; Suppress(item); continue; }
                         // 只藏不删：删除不可逆，误判一次就找不回来。
@@ -184,7 +176,6 @@ namespace KKPEHeightLock
                             catch (Exception) { }
                         }
                         if (!HideRules.IsCapsuleName(nm)) continue;
-                        if (IsProtectedItem(item)) continue;
 
                         // 只藏不删，理由同去球
                         if (!item.visible) { Suppress(item); continue; }

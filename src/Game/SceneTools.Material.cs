@@ -539,12 +539,7 @@ namespace KKPEHeightLock
             catch (Exception) { return def; }
         }
 
-        /// <summary>
-        /// 去码/去遮挡：材质级（马赛克 shader、圣光材质）改不动的那种整块遮挡物，
-        /// 按名字隐藏掉。名字取三处：场景树节点名（含父级目录，例如场景作者把遮挡物
-        /// 收进了叫 "censorship" 的文件夹）、材质名、shader 名。
-        /// 只隐藏不删除，树里还能点回来。
-        /// </summary>
+        /// <summary>按场景树名称隐藏道具，材质规则只调整材质本身。</summary>
         public static void DecensorScene()
         {
             int matFixed = 0, hidden = 0, already = 0;
@@ -564,17 +559,7 @@ namespace KKPEHeightLock
                 {
                     if (oci == null) continue;
                     string treePath = TreePathNames(oci);
-                    if (HideRules.IsKeepVisible(treePath)) continue;
-
-                    // ---- 1) 材质级：像素马赛克 / 圣光模糊
-                    // 材质命中只做「把马赛克效果压掉」，默认**不**作为隐藏整个对象的理由：
-                    // 模型自带材质名叫 censorship（epenis 那套阴茎模型就是这样）会把整个人藏掉，
-                    // 连带父级道具（例：Exercise Bike）一起消失。要恢复旧行为，
-                    // 在规则文件 [Censor] 段写 mat_hides_object = true。
-                    bool censorMat = false;
-                    string matchedMat = null;
                     var item = oci as Studio.OCIItem;
-                    if (item != null && HideRules.IsKeepVisible(item.objectItem?.name)) continue;
                     if (item != null && item.objectItem != null)
                     {
                         try
@@ -584,21 +569,15 @@ namespace KKPEHeightLock
                             {
                                 foreach (var r in renderers)
                                 {
-                                    if (r == null || HideRules.IsKeepVisible(r.name)) continue;
+                                    if (r == null) continue;
                                     var mats = r.materials;
                                     if (mats == null) continue;
                                     foreach (var mat in mats)
                                     {
-                                        if (mat == null || HideRules.IsKeepVisible(mat.name)) continue;
+                                        if (mat == null) continue;
                                         // 材质名去掉 (Instance) 后缀再 Trim
                                         string name = mat.name.Replace("(Instance)", "").Trim();
                                         string shader = mat.shader != null ? (mat.shader.name ?? "") : "";
-
-                                        if (HideRules.IsCensorName(name) || HideRules.IsCensorName(shader))
-                                        {
-                                            censorMat = true;
-                                            if (matchedMat == null) matchedMat = name;
-                                        }
 
                                         // 像素马赛克：shader 命中规则 → PixelSize 设为 1
                                         if (mat.shader != null && HideRules.IsPixelateShader(shader))
@@ -625,8 +604,7 @@ namespace KKPEHeightLock
                     // ---- 2) 名字级：树节点（含父级目录）命中关键词 → 整块删掉
                     bool byName = HideRules.IsCensorName(treePath)
                         || HideRules.IsCensorName(oci.treeNodeObject?.textName?.Trim());
-                    bool byMat = HideRules.MatHidesObject && censorMat;
-                    if (!byName && !byMat) continue;
+                    if (!byName) continue;
 
                     bool visible = true;
                     try { visible = oci.treeNodeObject == null || oci.treeNodeObject.visible; }
@@ -638,7 +616,7 @@ namespace KKPEHeightLock
                     hidden++;
                     Suppress(oci);
                     // 为什么藏的，写清楚 —— 下次再有人问"这个怎么也藏了"直接看日志
-                    string why = byName ? "名字命中" : ("材质「" + matchedMat + "」");
+                    const string why = "名字命中";
                     if (hidden <= 10)
                         KKPEHeightLockPlugin.Log.LogMessage(
                             "[去码] 藏「" + (treePath.Length > 0 ? treePath : "?") + "」← " + why);

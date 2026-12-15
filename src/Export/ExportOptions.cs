@@ -42,7 +42,8 @@ namespace KKPEHeightLock
         public float FadeSeconds = 1f;
 
         public float TimelineSpeed = 1f;
-        public bool AuditSkin, ShoeLegSkin, AzOutfit, H265;
+        public bool AuditSkin, ShoeLegSkin, GlossOutfit, H265;
+        public string PmxPath;
         public float WaistAlpha = 1f;
         public int Fps = 60;
 

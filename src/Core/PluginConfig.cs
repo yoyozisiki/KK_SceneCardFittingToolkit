@@ -11,6 +11,8 @@ namespace KKPEHeightLock
     /// </summary>
     internal static class Cfg
     {
+        internal static ConfigEntry<string> PmxPath;
+        internal static ConfigEntry<float> GlossFill, GlossStrength;
         internal static ConfigEntry<string> BoneName;
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<KeyboardShortcut> ToggleKey;
@@ -72,7 +74,7 @@ namespace KKPEHeightLock
         internal static ConfigEntry<float> ExportMinSeconds;
         internal static ConfigEntry<float> ExportFadeSeconds;
         internal static ConfigEntry<float> ExportTimelineSpeed, ExportWaistAlpha;
-        internal static ConfigEntry<bool> ExportAuditSkin, ExportShoeLegSkin, ExportAzOutfit, ExportH265;
+        internal static ConfigEntry<bool> ExportAuditSkin, ExportShoeLegSkin, ExportGlossOutfit, ExportH265;
         internal static ConfigEntry<int> ExportFps;
         internal static ConfigEntry<int> ExportOutfit;
         internal static ConfigEntry<string> ExportClothesParts;
@@ -286,7 +288,12 @@ namespace KKPEHeightLock
                 + "默认 kosi(骨盆) + thigh(大腿) + leg(小腿/膝)。留空 = 用默认值。");
             ExportTimelineSpeed = config.Bind("AutoExport", "TimelineSpeed", 1f, "原有 Timeline 速度的倍率，0.1~4，输出帧率不变。");
             ExportAuditSkin = config.Bind("AutoExport", "AuditSkin", true, "录制前采样可见皮肤亮度并记录异常。");
-            ExportAzOutfit = config.Bind("AutoExport", "AzOutfit", false, "实验性替换女性服装、头发及饰品的 AZ 材质。");
+            PmxPath = config.Bind("AutoExport", "PmxPath", "", "预览和导出时给所有女性角色套用 PMX 外观，空值关闭。");
+            GlossStrength = config.Bind("AutoExport", "GlossStrength", .44f,
+                new ConfigDescription("衣发反射强度。", new AcceptableValueRange<float>(0f, 1f)));
+            GlossFill = config.Bind("AutoExport", "GlossFill", .32f,
+                new ConfigDescription("衣发和 PMX 暗部补光强度。", new AcceptableValueRange<float>(0f, 1f)));
+            ExportGlossOutfit = config.Bind("AutoExport", "GlossOutfit", false, "使用主纹理补光和光滑度高光。");
             ExportShoeLegSkin = config.Bind("AutoExport", "ShoeLegSkin", false, "将鞋袜独立腿部皮肤材质匹配为 KKLT/Skin。");
             ExportWaistAlpha = config.Bind("AutoExport", "WaistAlpha", 1f, "尾巴和腰部饰品透明度，1 保持原样。");
             ExportH265 = config.Bind("AutoExport", "H265", false, "使用 H.265 编码 MP4。");

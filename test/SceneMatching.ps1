@@ -24,8 +24,6 @@ Assert-PluginMatch $rules IsCensorName "スフィア(通常)" $true
 Assert-PluginMatch $rules IsSphereName "スフィア(影)" $true
 Assert-PluginMatch $rules IsSphereName "スフィア(影)2" $false
 Assert-PluginMatch $rules IsCensorName "親/スフィア(通常)" $false
-Assert-PluginMatch $rules IsKeepVisible "penies7" $true
-Assert-PluginMatch $rules IsKeepVisible "penis7" $true
 Assert-PluginMatch $skin SkinBase "cf_m_face_00.MECopy1 (Instance)" "cf_m_face"
 Assert-PluginMatch $skin SkinBase "cf_m_bodyteights.MECopy1" $null
 Assert-PluginMatch $scene IsLegOverlay "o_thigh_L" $true
@@ -43,4 +41,4 @@ Assert-PluginMatch $rules IsItem "helper_a_12" $false
 Assert-PluginMatch $rules IsItem "[abc]." $true
 Assert-PluginMatch $rules IsItem "abc." $false
 Assert-PluginMatch $rules IsSphereName "スフィア(影)" $true
-'19 matching checks passed'
+'17 matching checks passed'

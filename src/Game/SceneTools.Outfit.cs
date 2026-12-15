@@ -15,22 +15,22 @@ namespace KKPEHeightLock
 
         internal static void ApplyOutfitMaterials(ExportOptions o)
         {
-            if (!o.AzOutfit && !o.ShoeLegSkin && o.WaistAlpha >= 1f) return;
+            if (!o.GlossOutfit && !o.ShoeLegSkin && o.WaistAlpha >= 1f) return;
+            if (o.GlossOutfit) MaterialEditorBridge.Probe();
             foreach (var entry in Singleton<Studio.Studio>.Instance.dicObjectCtrl)
             {
                 var oc = entry.Value as Studio.OCIChar;
                 if (oc == null || oc.sex != 1 || oc.charInfo == null) continue;
                 var ci = oc.charInfo;
-                if (o.AzOutfit)
+                if (o.GlossOutfit)
                 {
                     try
                     {
-                        MaterialEditorBridge.Probe();
-                        int count = ApplyAz(ci.objHair, "Hair") + ApplyAz(ci.objClothes, "Cloth")
-                            + ApplyAz(ci.objAccessory, "Item");
-                        AutoExport.Log($"[AZ] obj={entry.Key} 替换 {count} 个材质");
+                        int count = ApplyGloss(ci.objHair, "Hair") + ApplyGloss(ci.objClothes, "Cloth")
+                            + ApplyGloss(ci.objAccessory, "Item");
+                        AutoExport.Log($"[衣发光泽] obj={entry.Key} 替换 {count} 个材质");
                     }
-                    catch (Exception e) { AutoExport.Log("[AZ] " + e.Message); }
+                    catch (Exception e) { AutoExport.Log("[衣发光泽] " + e.Message); }
                 }
                 if (o.ShoeLegSkin)
                 {
@@ -51,7 +51,25 @@ namespace KKPEHeightLock
             }
         }
 
-        private static int ApplyAz(GameObject[] roots, string kind)
+        internal static void ApplySelectedGloss()
+        {
+            var studio = Singleton<Studio.Studio>.Instance;
+            if (studio == null || studio.treeNodeCtrl == null || studio.treeNodeCtrl.selectNodes == null) return;
+            int count = 0;
+            MaterialEditorBridge.Probe();
+            foreach (var node in studio.treeNodeCtrl.selectNodes)
+            {
+                if (!studio.dicInfo.TryGetValue(node, out var obj)) continue;
+                if (obj is Studio.OCIItem item && item.objectItem != null)
+                    count += ApplyGloss(new[] { item.objectItem }, "Imported");
+                else if (obj is Studio.OCIChar oc && oc.sex == 1 && oc.charInfo != null)
+                    count += ApplyGloss(oc.charInfo.objHair, "Hair") + ApplyGloss(oc.charInfo.objClothes, "Cloth")
+                        + ApplyGloss(oc.charInfo.objAccessory, "Item");
+            }
+            KKPEHeightLockPlugin.Log.LogMessage($"[衣发光泽] 选中对象已处理 {count} 个材质");
+        }
+
+        private static int ApplyGloss(GameObject[] roots, string kind)
         {
             int count = 0;
             if (roots == null) return count;
@@ -66,17 +84,17 @@ namespace KKPEHeightLock
                     {
                         if (m == null || m.shader == null || !m.HasProperty("_MainTex")
                             || SkinMaterialCache.SkinBase(m.name) != null || LegName.IsMatch(m.name)
-                            || IsLegOverlay(m.name) || m.shader.name.StartsWith("Az/")
+                            || IsLegOverlay(m.name)
                             || m.shader.name.IndexOf("skin", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                         int queue = m.renderQueue;
-                        string name = "Az/Standard" + kind;
-                        if (kind != "Hair") name += queue >= 2501 ? "Alpha" : "Cutout";
-                        var shader = MaterialEditorBridge.FindShader(name);
-                        if (shader == null || shader.name != name || !shader.isSupported) continue;
                         var tex = m.GetTexture("_MainTex");
-                        m.shader = shader;
-                        m.renderQueue = queue;
-                        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+                        if (tex == null) continue;
+                        var tint = m.HasProperty("_Color") ? m.color : Color.white;
+                        bool cutout = queue == 2450 || m.IsKeywordEnabled("_ALPHATEST_ON");
+                        string label = (r.name + " " + m.name + " " + tex.name).ToLowerInvariant();
+                        bool hair = kind == "Hair" || label.Contains("hair") || label.Contains("髪");
+                        bool face = label.Contains("face") || label.Contains("eye") || label.Contains("顔");
+                        if (!GlossMaterial.Apply(m, tex, tint, hair, queue, cutout, face)) continue;
                         count++;
                     }
                 }

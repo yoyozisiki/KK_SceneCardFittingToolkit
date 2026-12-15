@@ -13,20 +13,27 @@
 
 在第五页点击「编辑 INI」打开 BepInEx/config/kk_scenecardfittingtoolkit_hide_rules.ini。保存后下次清场自动读取，也可手动重新加载。项目 HideRules.ini 只用于首次生成和读取失败时的回退。已有配置不会被覆盖。
 
-[Item] 按树节点名称隐藏道具，独立于其他开关。[Sphere] 跟随去球开关，[Capsule]、[Text]、[Censor] 跟随去码开关，[KeepVisible] 保留道具原有显隐。每条名称规则单独一行，支持 equals、prefix、contains 和 glob。glob 匹配整个名字，忽略大小写，星号代表零个或多个字符，问号代表一个字符。例如：
+[Item] 按树节点名称隐藏道具，独立于其他开关。[Sphere] 跟随去球开关，[Capsule]、[Text]、[Censor] 跟随去码开关。每条名称规则单独一行，支持 equals、prefix、contains 和 glob。glob 匹配整个名字，忽略大小写，星号代表零个或多个字符，问号代表一个字符。例如：
 
 ```ini
 [Item]
 glob = helper_*_?
-[KeepVisible]
-equals = helper_keep_A
 ```
 
 ## 全局皮肤
 
 全局皮肤同时处理 Material Editor 的编号副本。例如 animfriend 05 的 cf_m_face_00.MECopy1 会和原脸一起应用模板。可用日志中的 [皮肤副本] 对比实际与目标 shader。
 
-AZ 选项默认关闭。实验范围为女性服装、头发和饰品，跳过身体、脸、独立腿片及皮肤材质。保留主贴图与渲染队列，特殊材质仍可能有透明度和色差问题。启用鞋袜 KKLT 后，角色重新显示时立即同步腿片，延迟三帧再次同步。
+全局皮肤页的「柔光高光」在预览和导出时处理所有女性角色的头发、服装、鞋和饰品。也可选中女性或导入的道具，按「套用到选中的女性或导入道具」。切换参数后需重新套用。材质改动只在当前场景实例上生效，不写入原角色卡或 Material Editor 存档。
+
+通用预设以 KKSUTS 的 KKUTSclothes 为基础，使用两段染色阴影、轮廓光和运行时生成的 MatCap。发片使用横向高光，普通织物使用较宽的反射。主贴图提供补光，不需要专用通道贴图。暗部补光默认 0.32，高光默认 0.44，均可在 0 到 1 之间调整。透明队列或缺失该着色器时使用 Standard 回退。身体、脸和鞋袜的独立皮肤覆盖材质不参加全局衣发替换。启用鞋袜 KKLT 后，重新显示角色会立即同步腿片，延迟三帧再次同步。
+
+## PMX 导入和角色外观
+
+- [PoeraWork/AssetImport](https://github.com/PoeraWork/AssetImport) 的 KKS 版可用左 Alt + I 导入 PMX 2.0。保留 textures 子目录，选择 PMX / VMD preset，比例从 1 开始。保持 Material per Renderer 关闭，否则改版跳过所有源材质和贴图。PMX 读入时已将模型单位乘以 0.0832。等待 Textures ready 后再保存或套材质。已有的旧版导入道具需要从源文件重新导入。
+- MMDD 3.0 播放道具动画时使用 Load VMD Advanced 和 AssetImport PMX Auto。原生导入道具的骨架、物理、形态和映射详见[改版使用指南](https://github.com/PoeraWork/AssetImport/blob/main/docs/PMX-SUPPORT.md)。
+- 若需要沿用场景中女性角色的动作，在「角色卡」扫描 UserData/chara 下的 PMX，选择文件并点击「应用到当前场景的女性角色」，或执行预览和导出。点击「关闭 PMX」恢复。该选项对场景里的所有女性生效。
+- 外观替换是工具箱独立的实验功能。保留场景角色驱动动画，以标准日文骨骼名匹配躯干、四肢和手指，其他骨骼跟随已匹配的祖先。支持 PMX 2.0 与同目录内的 PNG/JPEG，不转换成原生角色卡，不复现完整的 PMX 物理、表情、衣装槽和 VMD 映射。换装或重载角色后需重新套用。
 
 模板可直接选卡，清除后停用。模板只覆盖 MaterialEditor 中有编辑记录的属性。不同角色的未编辑属性、灯光方向和颜色、环境光、Bloom、曝光与 ReShade 都可能影响最终亮度。
 

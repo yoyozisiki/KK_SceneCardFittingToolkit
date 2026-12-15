@@ -332,6 +332,7 @@ namespace KKPEHeightLock
             if (c.ClampLight) SceneTools.ApplyLightLimits(o);
             try { SceneTools.ApplyOutfitMaterials(o); }
             catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }
+            PmxAppearance.Apply(o.PmxPath);
             if (o.AuditSkin)
             {
                 yield return new WaitForEndOfFrame();

@@ -43,7 +43,8 @@ namespace KKPEHeightLock
             o.MinCharLight = Cfg.ExportMinCharLight.Value;
             o.ModMapLightMax = Cfg.ExportModMapLightMax.Value;
             o.AuditSkin = Cfg.ExportAuditSkin.Value;
-            o.AzOutfit = Cfg.ExportAzOutfit.Value;
+            o.PmxPath = PathFix.Read(Cfg.PmxPath.Value);
+            o.GlossOutfit = Cfg.ExportGlossOutfit.Value;
             o.ShoeLegSkin = Cfg.ExportShoeLegSkin.Value;
             o.WaistAlpha = Mathf.Clamp01(Cfg.ExportWaistAlpha.Value);
             o.H265 = Cfg.ExportH265.Value;

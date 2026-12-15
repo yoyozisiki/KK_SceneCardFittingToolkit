@@ -34,9 +34,6 @@ namespace KKPEHeightLock
         private static List<NameRule> _censorNames = new List<NameRule>();
         private static List<NameRule> _censorMatPrefixes = new List<NameRule>();
         private static List<NameRule> _pixelateShaders = new List<NameRule>();
-        // 旧版 KeepVisible 仅作跳过名单，保留场景原始显隐。
-        private static List<NameRule> _keepNames = new List<NameRule>();
-        private static bool _matHidesObject;
 
         private static bool _loaded;
         private static DateTime _stamp;
@@ -78,7 +75,6 @@ namespace KKPEHeightLock
         /// <summary>GameObject 名是不是 Studio Text Plugin 的文字对象。</summary>
         internal static bool IsTextObject(string s) { return Match(_textNames, s); }
 
-        internal static bool IsKeepVisible(string s) { return Match(_keepNames, s); }
 
         /// <summary>名字（树节点/材质/shader）命中马赛克关键词。</summary>
         internal static bool IsCensorName(string s) { return Match(_censorNames, s); }
@@ -89,11 +85,6 @@ namespace KKPEHeightLock
         /// <summary>shader 是不是像素马赛克（PixelSize 设 1 即可）。</summary>
         internal static bool IsPixelateShader(string s) { return Match(_pixelateShaders, s); }
 
-        /// <summary>
-        /// 材质名命中马赛克关键词时，要不要把整个对象藏掉。
-        /// 默认 false：模型自带的 censorship 材质（epenis 那类）会被误伤，连带父级道具一起消失。
-        /// </summary>
-        internal static bool MatHidesObject { get { return _matHidesObject; } }
 
         private static bool Match(List<NameRule> rules, string s)
         {
@@ -145,7 +136,6 @@ namespace KKPEHeightLock
                 KKPEHeightLockPlugin.Log.LogMessage("[规则] 隐藏规则已加载：" + path
                     + "（球体 " + _sphereIds.Count + " 个编号 / " + _sphereNames.Count + " 条名称，"
                     + "胶囊 " + _capsuleNames.Count + " 条，文字 " + _textNames.Count + " 条，"
-                    + "跳过对象 " + _keepNames.Count + " 条，"
                     + "去码 " + _censorNames.Count + " 条关键词 + "
                     + _censorMatPrefixes.Count + " 条材质前缀）");
             }
@@ -166,10 +156,8 @@ namespace KKPEHeightLock
             public readonly List<NameRule> CapsuleNames = new List<NameRule>();
             public readonly List<NameRule> TextNames = new List<NameRule>();
             public readonly List<NameRule> CensorNames = new List<NameRule>();
-            public readonly List<NameRule> KeepNames = new List<NameRule>();
             public readonly List<NameRule> CensorMatPrefixes = new List<NameRule>();
             public readonly List<NameRule> PixelateShaders = new List<NameRule>();
-            public bool MatHidesObject;
         }
 
         private static void Apply(Data d)
@@ -180,10 +168,8 @@ namespace KKPEHeightLock
             _capsuleNames = d.CapsuleNames;
             _textNames = d.TextNames;
             _censorNames = d.CensorNames;
-            _keepNames = d.KeepNames;
             _censorMatPrefixes = d.CensorMatPrefixes;
             _pixelateShaders = d.PixelateShaders;
-            _matHidesObject = d.MatHidesObject;
         }
 
         /// <summary>
@@ -195,7 +181,6 @@ namespace KKPEHeightLock
         ///   id = 组:编号         道具编号（Censor 段不用）
         ///   shader = 值          Censor 段：像素马赛克 shader
         ///   mat_prefix = 值      Censor 段：圣光/模糊材质名前缀
-        ///   [Keep]               永不隐藏白名单（优先级最高，去球/去遮挡/去码都放过）
         ///   # 或 ; 开头是注释
         /// </summary>
         private static Data Parse(string[] lines)
@@ -242,20 +227,13 @@ namespace KKPEHeightLock
                         case "capsule":
                             AddName(d.CapsuleNames, key, val);
                             break;
-                        case "keepvisible":
-                            if (key != "open_parent") AddName(d.KeepNames, key, val);
-                            break;
                         case "text":
                             AddName(d.TextNames, key, val);
                             break;
                         case "censor":
                             if (key == "shader") AddName(d.PixelateShaders, "equals", val);
                             else if (key == "mat_prefix") AddName(d.CensorMatPrefixes, "prefix", val);
-                            else if (key == "mat_hides_object") d.MatHidesObject = ParseBool(val);
-                            else AddName(d.CensorNames, key, val);
-                            break;
-                        case "keep":
-                            AddName(d.KeepNames, key, val);
+                            else if (key == "contains" || key == "equals" || key == "glob" || key == "wildcard" || key == "prefix" || key == "=") AddName(d.CensorNames, key, val);
                             break;
                         default:
                             bad++;
@@ -307,13 +285,6 @@ namespace KKPEHeightLock
                 Group = int.Parse(parts[0].Trim()),
                 No = int.Parse(parts[1].Trim())
             });
-        }
-
-        private static bool ParseBool(string val)
-        {
-            if (string.IsNullOrEmpty(val)) return false;
-            string v = val.Trim().ToLowerInvariant();
-            return v == "1" || v == "true" || v == "yes" || v == "on";
         }
 
         private static string DefaultFileText
