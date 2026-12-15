@@ -4,12 +4,53 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>光照类场景操作：角色灯亮度封顶。</summary>
     public static partial class SceneTools
     {
-        public static void ClampCharacterLighting(float max) => SetCharacterLight(max, false);
+        internal static void ApplyLightLimits(ExportOptions o)
+        {
+            if (!string.IsNullOrEmpty(o.GlobalSkinCard) && (o.ClampCharLight > 0 || o.MinCharLight > 0))
+                SetCharacterLight(o.MinCharLight, o.ClampCharLight);
+            if (o.ModMapLightMax <= 0) return;
+            try
+            {
+                int changed = 0;
+                foreach (var obj in Singleton<Studio.Studio>.Instance.dicObjectCtrl.Values)
+                {
+                    var entry = obj as Studio.OCILight;
+                    if (entry == null || entry.light == null || entry.light.type != LightType.Point) continue;
+                    for (var node = entry.treeNodeObject; node != null; node = node.parent)
+                    {
+                        if (!IsModMap(node.textName)) continue;
+                        if (entry.light.intensity > o.ModMapLightMax)
+                        {
+                            entry.SetIntensity(o.ModMapLightMax, true);
+                            changed++;
+                        }
+                        break;
+                    }
+                }
+                // 地图自带的点光不一定有 Studio 树节点。
+                foreach (var light in Resources.FindObjectsOfTypeAll<Light>())
+                {
+                    if (!light.gameObject.scene.isLoaded || light.type != LightType.Point
+                        || light.intensity <= o.ModMapLightMax) continue;
+                    for (var t = light.transform; t != null; t = t.parent)
+                    {
+                        if (!IsModMap(t.name)) continue;
+                        light.intensity = o.ModMapLightMax;
+                        changed++;
+                        break;
+                    }
+                }
+                if (changed > 0) AutoExport.Log($"[P-MODMAP] {changed} 个点光降至 {o.ModMapLightMax}");
+            }
+            catch (Exception e) { AutoExport.Log("[P-MODMAP] " + e.Message); }
+        }
 
-        internal static void SetCharacterLight(float max, bool fixedLight)
+        private static bool IsModMap(string name) =>
+            string.Equals(name?.Replace("(Clone)", "").Trim(), "P-MODMAP", StringComparison.OrdinalIgnoreCase);
+
+        private static void SetCharacterLight(float min, float max)
         {
             try
             {
@@ -34,62 +75,20 @@ namespace KKPEHeightLock
                     if (fLight != null) light = fLight.GetValue(calc) as Light;
                 }
 
-                float before = light != null ? light.intensity : -1f;
-                bool changed = false;
-                if (light != null && (fixedLight || light.intensity > max))
-                {
-                    light.intensity = max;
-                    changed = true;
-                }
+                if (light == null) return;
+                float before = light.intensity;
+                float target = Mathf.Max(min, before);
+                if (max > 0) target = Mathf.Min(target, max);
+                if (target == before) return;
 
-                if (calc != null && changed)
-                {
-                    try
-                    {
-                        var fSlider = calc.GetType().GetField("sliderIntensity", F);
-                        var slider = fSlider != null ? fSlider.GetValue(calc) as UnityEngine.UI.Slider : null;
-                        if (slider != null && (fixedLight || slider.value > max)) slider.value = max;
-                    }
-                    catch (Exception) { }
-                    try
-                    {
-                        var fInput = calc.GetType().GetField("inputIntensity", F);
-                        var input = fInput != null ? fInput.GetValue(calc) as UnityEngine.UI.InputField : null;
-                        if (input != null) input.text = max.ToString("0.##");
-                    }
-                    catch (Exception) { }
-                    // 关键：LightCalc.UpdateUI() 会用内部值重刷 slider / input。
-                    try
-                    {
-                        var mUi = calc.GetType().GetMethod("UpdateUI", F);
-                        if (mUi != null) mUi.Invoke(calc, null);
-                    }
-                    catch (Exception) { }
-                    try
-                    {
-                        var mRef = calc.GetType().GetMethod("Reflect", F);
-                        if (mRef != null) mRef.Invoke(calc, null);
-                    }
-                    catch (Exception) { }
-                }
-
-                // Reflect() 是按 LightCalc 内部值重刷灯的，会把上面压下去的值盖回去
-                // （日志里出现过「1 → 1，上限 0.9，已下调」）。所以最后再直接压一次。
-                if (light != null && (fixedLight || light.intensity > max)) light.intensity = max;
-
-                float after = light != null ? light.intensity : -1f;
-                bool ok = light != null && (fixedLight ? Mathf.Abs(after - max) < .001f : after <= max + .001f);
-                KKPEHeightLockPlugin.Log.LogMessage(
-                    "SceneTools: 角色光照亮度 "
-                    + (light != null ? (before.ToString("0.##") + " → " + after.ToString("0.##")) : "（没找到灯）")
-                    + "（上限 " + max.ToString("0.##") + "，"
-                    + (ok ? (changed ? "已调整" : "无需调整") : "未能设置，当前为 " + after.ToString("0.##"))
-                    + "）");
+                var slider = calc.GetType().GetField("sliderIntensity", F)?.GetValue(calc) as UnityEngine.UI.Slider;
+                if (slider != null) slider.value = target;
+                var input = calc.GetType().GetField("inputIntensity", F)?.GetValue(calc) as UnityEngine.UI.InputField;
+                if (input != null) input.text = target.ToString("0.###");
+                light.intensity = target;
+                AutoExport.Log($"角色光照亮度 {before:0.###} → {light.intensity:0.###}");
             }
-            catch (Exception e)
-            {
-                KKPEHeightLockPlugin.Log.LogWarning("SceneTools.ClampCharacterLighting error: " + e);
-            }
+            catch (Exception e) { AutoExport.Log("角色灯调整失败：" + e.Message); }
         }
     }
 }

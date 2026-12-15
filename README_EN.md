@@ -28,7 +28,7 @@ The sole entry point for creating scene card sets, integrating the functionality
 4. Addresses Charastudio memory growth issues; automatically saves export progress; resumes after restarting the game
 5. Pause, Exit
 
-The export window has tabs for scenes, characters, global skin and export settings. Select balanced random assignment under Characters. Export settings include a 0.8× speed preset and H.265. Defaults are 1× and H.264.
+The export window has tabs for scenes, characters, global skin, export settings and part hiding. Select balanced random assignment under Characters. Export settings include a numeric speed multiplier and H.265. Defaults are 1× and H.264.
 
 ## 3.Keyboard Shortcuts
 

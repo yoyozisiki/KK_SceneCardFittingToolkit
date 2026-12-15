@@ -72,7 +72,7 @@ namespace KKPEHeightLock
         internal static ConfigEntry<float> ExportMinSeconds;
         internal static ConfigEntry<float> ExportFadeSeconds;
         internal static ConfigEntry<float> ExportTimelineSpeed, ExportWaistAlpha;
-        internal static ConfigEntry<bool> ExportAuditSkin, ExportShoeLegSkin, ExportH265, ExportFixedLight;
+        internal static ConfigEntry<bool> ExportAuditSkin, ExportShoeLegSkin, ExportAzOutfit, ExportH265;
         internal static ConfigEntry<int> ExportFps;
         internal static ConfigEntry<int> ExportOutfit;
         internal static ConfigEntry<string> ExportClothesParts;
@@ -91,7 +91,7 @@ namespace KKPEHeightLock
         /// <summary>male 半透明总开关：关掉就完全不碰 male 的材质。</summary>
         internal static ConfigEntry<bool> ExportMaleAlphaEnabled;
         /// <summary>角色光照亮度上限（0 = 不处理；仅应用全局皮肤时生效）。</summary>
-        internal static ConfigEntry<float> ExportClampCharLight;
+        internal static ConfigEntry<float> ExportClampCharLight, ExportMinCharLight, ExportModMapLightMax;
         /// <summary>KKUSSitem 材质的 ShadowPower 下限（0 = 不处理）。</summary>
         internal static ConfigEntry<float> ExportMinShadowPower;
         /// <summary>全局 female 皮肤卡（相对 UserData 或绝对路径；空 = 不应用）。</summary>
@@ -260,10 +260,11 @@ namespace KKPEHeightLock
                 "时长下限（秒）。卡里的 Timeline 比这个长就按 Timeline 录；"
                 + "没 Timeline 或 Timeline 比这个短，就录这么久（短卡循环补齐）。");
             ExportClampCharLight = config.Bind("AutoExport", "ClampCharLight", 0.9f,
-                new ConfigDescription("角色光照亮度上限。开启 FixedLight 后将角色灯调到此值。\n"
-                    + "不动场景灯光与环境光。\n"
-                    + "仅当配置了「全局 female 皮肤卡」时才生效；0 = 不处理。",
-                    new AcceptableValueRange<float>(0f, 10f)));
+                new ConfigDescription("全局皮肤角色灯上限，0 不限上限。", new AcceptableValueRange<float>(0f, 10f)));
+            ExportMinCharLight = config.Bind("AutoExport", "MinCharLight", 0.75f,
+                new ConfigDescription("全局皮肤角色灯下限，超过上限时以上限为准。", new AcceptableValueRange<float>(0f, 10f)));
+            ExportModMapLightMax = config.Bind("AutoExport", "ModMapLightMax", 0.9f,
+                new ConfigDescription("P-MODMAP 点光独立上限，0 不处理。", new AcceptableValueRange<float>(0f, 10f)));
             ExportMinShadowPower = config.Bind("AutoExport", "MinShadowPower", 0.85f,
                 new ConfigDescription("衣物/饰品的 ShadowPower 下限（这个值越小越亮，卡里常被调到 0.5 导致过曝）。\n"
                     + "只处理 shader 为 KKUSSitem 的材质，不碰皮肤与脸。0 = 不处理。",
@@ -284,9 +285,9 @@ namespace KKPEHeightLock
                 "上面那一项作用于哪些骨骼（逗号分隔，匹配骨骼名及向上两级父级）。\n"
                 + "默认 kosi(骨盆) + thigh(大腿) + leg(小腿/膝)。留空 = 用默认值。");
             ExportTimelineSpeed = config.Bind("AutoExport", "TimelineSpeed", 1f, "原有 Timeline 速度的倍率，0.1~4，输出帧率不变。");
-            ExportFixedLight = config.Bind("AutoExport", "FixedLight", false, "全局皮肤使用指定亮度，低于上限的角色灯也调到该值。");
             ExportAuditSkin = config.Bind("AutoExport", "AuditSkin", true, "录制前采样可见皮肤亮度并记录异常。");
-            ExportShoeLegSkin = config.Bind("AutoExport", "ShoeLegSkin", false, "将鞋内独立腿部皮肤材质匹配为 KKLT/Skin。");
+            ExportAzOutfit = config.Bind("AutoExport", "AzOutfit", false, "实验性替换女性服装、头发及饰品的 AZ 材质。");
+            ExportShoeLegSkin = config.Bind("AutoExport", "ShoeLegSkin", false, "将鞋袜独立腿部皮肤材质匹配为 KKLT/Skin。");
             ExportWaistAlpha = config.Bind("AutoExport", "WaistAlpha", 1f, "尾巴和腰部饰品透明度，1 保持原样。");
             ExportH265 = config.Bind("AutoExport", "H265", false, "使用 H.265 编码 MP4。");
             ExportFps = config.Bind("AutoExport", "Fps", 60,

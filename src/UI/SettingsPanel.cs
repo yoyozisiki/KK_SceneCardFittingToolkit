@@ -55,7 +55,7 @@ namespace KKPEHeightLock
                 onClick();
             GUI.backgroundColor = oldBg;
         }
-        private static readonly Vector2[] Scroll = new Vector2[4];
+        private static readonly Vector2[] Scroll = new Vector2[5];
         private static Texture2D _previewTex;
         private static string _previewPath;
 
@@ -66,7 +66,8 @@ namespace KKPEHeightLock
                 GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, GUILayout.Height(height - 16f));
             if (_tab == 1) DrawCharacters();
             else if (_tab == 2) DrawSkin();
-            else DrawExport();
+            else if (_tab == 3) DrawExport();
+            else DrawHideRules();
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
 
@@ -139,8 +140,6 @@ namespace KKPEHeightLock
             Cfg.ExportReplaceFemale.Value = GUILayout.Toggle(
                 Cfg.ExportReplaceFemale.Value,
                 L10n.T("  替换所有 female（保留 male）"), _toggle, GUILayout.Height(28));
-            Cfg.ExportReplaceHidden.Value = GUILayout.Toggle(Cfg.ExportReplaceHidden.Value,
-                L10n.T("隐藏角色复用首位角色卡"), _toggle, GUILayout.Height(28));
             HLine();
 
             GUILayout.Label(L10n.T("体型来源：选中 = 场景原角色，未选中 = 角色卡"), _labelSm);
@@ -206,8 +205,10 @@ namespace KKPEHeightLock
             GUILayout.EndHorizontal();
             Cfg.ExportAuditSkin.Value = GUILayout.Toggle(Cfg.ExportAuditSkin.Value,
                 L10n.T("录制前检查皮肤亮度并写入日志"), _toggle, GUILayout.Height(28));
+            Cfg.ExportAzOutfit.Value = GUILayout.Toggle(Cfg.ExportAzOutfit.Value,
+                L10n.T("实验性 AZ 替换（女性服装、头发、饰品）"), _toggle, GUILayout.Height(28));
             Cfg.ExportShoeLegSkin.Value = GUILayout.Toggle(Cfg.ExportShoeLegSkin.Value,
-                L10n.T("鞋内独立腿部材质使用 KKLT/Skin"), _toggle, GUILayout.Height(28));
+                L10n.T("鞋袜独立腿部材质使用 KKLT/Skin"), _toggle, GUILayout.Height(28));
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("尾巴和腰饰透明度"), _label, GUILayout.Width(165));
             FloatField(Cfg.ExportWaistAlpha, 60);
@@ -234,21 +235,62 @@ namespace KKPEHeightLock
             GUI.enabled = maleOldEnabled;
             GUILayout.EndHorizontal();
 
-            // 角色光照上限：只在应用了全局皮肤卡时才生效，0 = 不处理
             GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("光照下限"), _label, GUILayout.Width(96));
+            FloatField(Cfg.ExportMinCharLight, 58);
             GUILayout.Label(L10n.T("光照上限"), _label, GUILayout.Width(96), GUILayout.Height(24));
             FloatField(Cfg.ExportClampCharLight, 58);
             GUILayout.Label(L10n.T("仅全局皮肤时生效，0 = 不处理"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
 
-            Cfg.ExportFixedLight.Value = GUILayout.Toggle(Cfg.ExportFixedLight.Value,
-                L10n.T("固定角色灯为上限值（同时提亮暗场景）"), _toggle, GUILayout.Height(28));
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T("P-MODMAP 点光上限"), _label, GUILayout.Width(190));
+            FloatField(Cfg.ExportModMapLightMax, 58);
+            GUILayout.Label(L10n.T("0 = 不处理"), _labelSm);
+            GUILayout.EndHorizontal();
             // 阴影下限：只对 shader 为 KKUSSitem 的衣物/饰品材质生效
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("阴影下限"), _label, GUILayout.Width(96), GUILayout.Height(24));
             FloatField(Cfg.ExportMinShadowPower, 58);
             GUILayout.Label(L10n.T("仅 KKUSSitem 衣物，0 = 不处理"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
+        }
+
+        private static string _hideStatus = "";
+
+        private static void DrawHideRules()
+        {
+            GUILayout.Label(L10n.T("部件隐藏"), _section);
+            GUILayout.BeginHorizontal();
+            Cfg.ExportDecensor.Value = GUILayout.Toggle(
+                Cfg.ExportDecensor.Value, L10n.T("  去马赛克/圣光"), _toggle,
+                GUILayout.Width(190), GUILayout.Height(28));
+            Cfg.ExportRemoveSpheres.Value = GUILayout.Toggle(
+                Cfg.ExportRemoveSpheres.Value, L10n.T("  去无用球体"), _toggle,
+                GUILayout.Width(160), GUILayout.Height(28));
+            GUILayout.EndHorizontal();
+
+            GUILayout.Label(HideRules.FilePath, _labelSm);
+            GUILayout.BeginHorizontal();
+            try
+            {
+                if (GUILayout.Button(L10n.T("编辑 INI"), _btn, GUILayout.Height(30)))
+                {
+                    HideRules.Load();
+                    System.Diagnostics.Process.Start("notepad.exe", "\"" + HideRules.FilePath + "\"");
+                }
+                if (GUILayout.Button(L10n.T("重新加载"), _btn, GUILayout.Height(30)))
+                {
+                    HideRules.Reload();
+                    _hideStatus = DateTime.Now.ToString("HH:mm:ss");
+                }
+            }
+            catch (Exception e) { _hideStatus = e.Message; }
+            GUILayout.EndHorizontal();
+            GUILayout.Label(_hideStatus, _labelSm);
+            GUILayout.Label(L10n.T("保存后下次清场生效。* 匹配任意长度，? 匹配单个字符。"), _labelSm);
+            GUILayout.Label("[Item] / [Sphere] / [Capsule] / [Text] / [Censor] / [KeepVisible]", _labelSm);
+            GUILayout.Label("glob = helper_*_?    equals = スフィア(影)", _labelSm);
         }
 
         private static void DrawExport()
@@ -278,8 +320,6 @@ namespace KKPEHeightLock
             GUILayout.Label(L10n.T("录制速度"), _label, GUILayout.Width(90));
             FloatField(Cfg.ExportTimelineSpeed, 60);
             GUILayout.Label("× Timeline", _labelSm, GUILayout.Width(90));
-            if (GUILayout.Button("0.8×", _btn, GUILayout.Width(70))) Cfg.ExportTimelineSpeed.Value = .8f;
-            if (GUILayout.Button("1×", _btn, GUILayout.Width(70))) Cfg.ExportTimelineSpeed.Value = 1f;
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Label("MP4", _label, GUILayout.Width(90));
@@ -308,15 +348,6 @@ namespace KKPEHeightLock
             GUILayout.Label(L10n.T("秒（等头发/裙子物理稳定）"), _labelSm);
             GUILayout.EndHorizontal();
             HLine();
-
-            GUILayout.BeginHorizontal();
-            Cfg.ExportDecensor.Value = GUILayout.Toggle(
-                Cfg.ExportDecensor.Value, L10n.T("  去马赛克/圣光"), _toggle,
-                GUILayout.Width(190), GUILayout.Height(28));
-            Cfg.ExportRemoveSpheres.Value = GUILayout.Toggle(
-                Cfg.ExportRemoveSpheres.Value, L10n.T("  去无用球体"), _toggle,
-                GUILayout.Width(160), GUILayout.Height(28));
-            GUILayout.EndHorizontal();
 
             GUILayout.BeginHorizontal();
             Cfg.ExportRemoveBloom.Value = GUILayout.Toggle(

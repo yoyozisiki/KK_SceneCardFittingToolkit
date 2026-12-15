@@ -42,7 +42,7 @@ namespace KKPEHeightLock
         public float FadeSeconds = 1f;
 
         public float TimelineSpeed = 1f;
-        public bool AuditSkin, ShoeLegSkin, H265, FixedLight;
+        public bool AuditSkin, ShoeLegSkin, AzOutfit, H265;
         public float WaistAlpha = 1f;
         public int Fps = 60;
 
@@ -83,8 +83,9 @@ namespace KKPEHeightLock
         /// <summary>male 半透明总开关：false = 完全不碰 male 材质（MaleAlpha 数值忽略）。</summary>
         public bool MaleAlphaEnabled = true;
 
-        /// <summary>角色光照亮度上限；0 = 不处理，且只有应用了全局皮肤卡时才生效。</summary>
-        public float ClampCharLight = 0.9f;
+        /// <summary>角色光照亮度范围；0 = 不限制该端，且只有应用了全局皮肤卡时才生效。</summary>
+        public float ClampCharLight = 0.9f, MinCharLight = 0.75f;
+        public float ModMapLightMax = 0.9f;
 
         /// <summary>KKUSSitem 材质的 ShadowPower 下限；0 = 不处理。</summary>
         public float MinShadowPower = 0.85f;

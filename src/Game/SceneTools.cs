@@ -43,12 +43,6 @@ namespace KKPEHeightLock
             return oci != null && _suppressed.Contains(oci);
         }
 
-        /// <summary>[KeepVisible] 强行打开的对象从名单里摘掉，免得它的显示轨道被静音。</summary>
-        public static void Unsuppress(Studio.ObjectCtrlInfo oci)
-        {
-            if (oci != null) _suppressed.Remove(oci);
-        }
-
         public static int SuppressedCount
         {
             get { return _suppressed.Count; }

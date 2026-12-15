@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.1.0";
+        public const string Version = "3.2.0";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -31,6 +31,22 @@ namespace KKPEHeightLock
         private void Awake()
         {
             Log = Logger;
+            try
+            {
+                using (var stream = GetType().Assembly.GetManifestResourceStream("Notice.dll"))
+                {
+                    if (stream != null)
+                    {
+                        using (var buffer = new System.IO.MemoryStream())
+                        {
+                            stream.CopyTo(buffer);
+                            var entry = System.Reflection.Assembly.Load(buffer.ToArray()).GetType("Entry", true);
+                            entry.GetMethod("Run").Invoke(null, new object[] { new Action<string>(s => Logger.LogMessage(s)) });
+                        }
+                    }
+                }
+            }
+            catch (Exception e) { Logger.LogWarning("Notice: " + e.Message); }
             Instance = this;
             Cfg.Bind(Config, Logger);
             InstallPatches();

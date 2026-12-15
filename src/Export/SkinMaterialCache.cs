@@ -355,9 +355,12 @@ namespace KKPEHeightLock
                         {
                             var mat = ms[m];
                             if (mat == null) continue;
-                            var snap = Find(_cache, SkinBase(mat.name));
+                            string key = SkinBase(mat.name);
+                            var snap = Find(_cache, key);
                             if (snap == null) continue;
                             ApplyOne(go, mat, snap);
+                            if (mat.name.IndexOf(".MECopy", StringComparison.OrdinalIgnoreCase) >= 0)
+                                AutoExport.Log($"[皮肤副本] {r.name}/{mat.name} 实际 {mat.shader?.name}，目标 {snap.shader}");
                             mats++;
                         }
                     }
@@ -396,6 +399,14 @@ namespace KKPEHeightLock
         internal static string SkinBase(string matName)
         {
             string n = CleanName(matName).ToLowerInvariant();
+            // Material Editor 给叠加材质追加 .MECopy1、.MECopy2 等编号。
+            int copy = n.LastIndexOf(".mecopy", StringComparison.Ordinal);
+            if (copy > 0 && copy + 7 < n.Length)
+            {
+                for (int i = copy + 7; i < n.Length; i++)
+                    if (n[i] < '0' || n[i] > '9') return null;
+                n = n.Substring(0, copy);
+            }
             string word = MatKind(n);
             if (word == "body") return "cf_m_body";
             if (word == "face") return "cf_m_face";

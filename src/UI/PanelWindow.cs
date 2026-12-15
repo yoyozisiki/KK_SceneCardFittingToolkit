@@ -71,7 +71,7 @@ namespace KKPEHeightLock
             DrawPopup();   // 浮层要在主窗口之后画才盖得住
         }
 
-        private static readonly string[] Tabs = { "场景卡", "角色卡", "全局皮肤", "导出设置" };
+        private static readonly string[] Tabs = { "场景卡", "角色卡", "全局皮肤", "导出设置", "部件隐藏" };
         private static int _tab, _pendingTab;
 
         private static void DrawWindow(int id)

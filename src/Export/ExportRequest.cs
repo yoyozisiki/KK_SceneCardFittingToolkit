@@ -40,8 +40,10 @@ namespace KKPEHeightLock
             o.MinSeconds = Cfg.ExportMinSeconds.Value;
             o.FadeSeconds = Cfg.ExportFadeSeconds.Value;
             o.TimelineSpeed = Mathf.Clamp(Cfg.ExportTimelineSpeed.Value, 0.1f, 4f);
-            o.FixedLight = Cfg.ExportFixedLight.Value;
+            o.MinCharLight = Cfg.ExportMinCharLight.Value;
+            o.ModMapLightMax = Cfg.ExportModMapLightMax.Value;
             o.AuditSkin = Cfg.ExportAuditSkin.Value;
+            o.AzOutfit = Cfg.ExportAzOutfit.Value;
             o.ShoeLegSkin = Cfg.ExportShoeLegSkin.Value;
             o.WaistAlpha = Mathf.Clamp01(Cfg.ExportWaistAlpha.Value);
             o.H265 = Cfg.ExportH265.Value;

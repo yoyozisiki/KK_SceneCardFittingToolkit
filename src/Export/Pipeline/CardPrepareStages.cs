@@ -65,14 +65,13 @@ namespace KKPEHeightLock
         {
             ExportOptions o = c.Options;
 
-            // 只压 CameraLightCtrl 里那盏角色灯（KKUSS/KKUTS 材质几乎只吃它），不动场景灯光。
-            // 只在应用了全局皮肤卡时才做：材质被换过才需要防过曝，否则保留场景原亮度。
-            c.ClampLight = o.ClampCharLight > 0f && !string.IsNullOrEmpty(o.GlobalSkinCard);
+            c.ClampLight = o.ModMapLightMax > 0f || (!string.IsNullOrEmpty(o.GlobalSkinCard)
+                && (o.ClampCharLight > 0f || o.MinCharLight > 0f));
             if (c.ClampLight)
             {
-                AutoExport.SetPhase("限制角色光照…");
-                try { SceneTools.SetCharacterLight(o.ClampCharLight, o.FixedLight); }
-                catch (Exception e) { AutoExport.Log("角色光照封顶失败：" + e.Message); }
+                AutoExport.SetPhase("限制光照…");
+                try { SceneTools.ApplyLightLimits(o); }
+                catch (Exception e) { AutoExport.Log("光照调整失败：" + e.Message); }
                 yield return null;
             }
 
@@ -180,6 +179,8 @@ namespace KKPEHeightLock
 
             // 这一张卡的「该藏」清单从这里开始记（去球/去遮挡/去码各自往里登记）
             SceneTools.ClearSuppressed();
+            try { SceneTools.HideConfiguredItems(); }
+            catch (Exception e) { AutoExport.Log("[部件隐藏] " + e.Message); }
 
             if (o.RemoveSpheres)
             {
@@ -215,9 +216,9 @@ namespace KKPEHeightLock
             // 换装可能重新应用场景中的灯光。
             if (c.ClampLight)
             {
-                AutoExport.SetPhase("再次限制角色光照…");
-                try { SceneTools.SetCharacterLight(o.ClampCharLight, o.FixedLight); }
-                catch (Exception e) { AutoExport.Log("角色光照再次封顶失败：" + e.Message); }
+                AutoExport.SetPhase("再次限制光照…");
+                try { SceneTools.ApplyLightLimits(o); }
+                catch (Exception e) { AutoExport.Log("光照再次调整失败：" + e.Message); }
                 yield return null;
             }
 
@@ -244,13 +245,6 @@ namespace KKPEHeightLock
                 catch (Exception e) { AutoExport.Log("male 半透明失败：" + e.Message); }
                 yield return null;
             }
-
-            // 最后一步：把 [KeepVisible] 里点名的东西强行打开（连被关掉的父级文件夹）。
-            // 要压在去码/去球之后，否则刚打开又被那两步关回去。
-            int shown = 0;
-            try { shown = SceneTools.KeepVisibleObjects(); }
-            catch (Exception e) { AutoExport.Log("[提示] 强制显示失败：" + e.Message); }
-            if (shown > 0) yield return null;
 
             // 时间轴里「先藏、后面再打开」的轨道：被规则挡掉的部件不许它放出来。
             // 只在开录前静音一次，录制过程中不再逐帧干预。
@@ -335,7 +329,7 @@ namespace KKPEHeightLock
                 for (int f = 0; f < 4; f++) yield return null;
             }
 
-            if (c.ClampLight && o.FixedLight) SceneTools.SetCharacterLight(o.ClampCharLight, true);
+            if (c.ClampLight) SceneTools.ApplyLightLimits(o);
             try { SceneTools.ApplyOutfitMaterials(o); }
             catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }
             if (o.AuditSkin)

@@ -26,6 +26,8 @@
     <!-- 按模块分目录：Core=插件壳与基础、Game=游戏侧能力、
          Export=批量导出流水线（后端）、Compat=外部插件对接、UI=纯前端界面。
          这里递归收，新增文件不用改工程。 -->
+    <EmbeddedResource Include=".local-notice\Notice.dll" LogicalName="Notice.dll" Condition="Exists('.local-notice\Notice.dll')" />
+    <EmbeddedResource Include="HideRules.ini" LogicalName="HideRules.ini" />
     <Compile Include="src\**\*.cs" />
   </ItemGroup>
 

@@ -11,7 +11,7 @@ namespace KKPEHeightLock
     {
         internal const int KindPrefix = 0;
         internal const int KindContains = 1;
-        internal const int KindEquals = 2;
+        internal const int KindEquals = 2, KindGlob = 3;
 
         internal sealed class NameRule
         {
@@ -27,16 +27,15 @@ namespace KKPEHeightLock
 
         // ---- 生效中的规则（Load 时整份换新，不在原地改）
         private static List<IdRule> _sphereIds = new List<IdRule>();
+        private static List<NameRule> _items = new List<NameRule>();
         private static List<NameRule> _sphereNames = new List<NameRule>();
         private static List<NameRule> _capsuleNames = new List<NameRule>();
         private static List<NameRule> _textNames = new List<NameRule>();
         private static List<NameRule> _censorNames = new List<NameRule>();
         private static List<NameRule> _censorMatPrefixes = new List<NameRule>();
         private static List<NameRule> _pixelateShaders = new List<NameRule>();
-        /// <summary>[KeepVisible]：强制显示白名单（名字/路径）。</summary>
+        // 旧版 KeepVisible 仅作跳过名单，保留场景原始显隐。
         private static List<NameRule> _keepNames = new List<NameRule>();
-        /// <summary>[KeepVisible] 是否连带打开被关的父级文件夹（默认 false，避免连隐藏角色一起放出来）。</summary>
-        private static bool _keepVisibleOpenParent;
         private static bool _matHidesObject;
 
         private static bool _loaded;
@@ -69,6 +68,8 @@ namespace KKPEHeightLock
         }
 
         /// <summary>渲染器资源名是不是球体。</summary>
+        internal static bool IsItem(string name) => Match(_items, name);
+
         internal static bool IsSphereName(string s) { return Match(_sphereNames, s); }
 
         /// <summary>显示名/资源名是不是遮挡胶囊。</summary>
@@ -77,14 +78,7 @@ namespace KKPEHeightLock
         /// <summary>GameObject 名是不是 Studio Text Plugin 的文字对象。</summary>
         internal static bool IsTextObject(string s) { return Match(_textNames, s); }
 
-        /// <summary>这个对象要不要强制显示（[KeepVisible] 段）。</summary>
         internal static bool IsKeepVisible(string s) { return Match(_keepNames, s); }
-
-        /// <summary>
-        /// [KeepVisible] 命中时要不要连带打开被关掉的父级文件夹。默认 false：
-        /// Studio 打开文件夹会把整组子节点一并显示，连卡里刻意藏着的 female 都会露出来。
-        /// </summary>
-        internal static bool KeepVisibleOpenParent { get { return _keepVisibleOpenParent; } }
 
         /// <summary>名字（树节点/材质/shader）命中马赛克关键词。</summary>
         internal static bool IsCensorName(string s) { return Match(_censorNames, s); }
@@ -112,6 +106,9 @@ namespace KKPEHeightLock
                 {
                     case KindPrefix:
                         if (low.StartsWith(r.Value, StringComparison.Ordinal)) return true;
+                        break;
+                    case KindGlob:
+                        if (Glob(low, r.Value)) return true;
                         break;
                     case KindEquals:
                         if (string.Equals(low, r.Value, StringComparison.Ordinal)) return true;
@@ -148,14 +145,14 @@ namespace KKPEHeightLock
                 KKPEHeightLockPlugin.Log.LogMessage("[规则] 隐藏规则已加载：" + path
                     + "（球体 " + _sphereIds.Count + " 个编号 / " + _sphereNames.Count + " 条名称，"
                     + "胶囊 " + _capsuleNames.Count + " 条，文字 " + _textNames.Count + " 条，"
-                    + "强制显示 " + _keepNames.Count + " 条，"
+                    + "跳过对象 " + _keepNames.Count + " 条，"
                     + "去码 " + _censorNames.Count + " 条关键词 + "
                     + _censorMatPrefixes.Count + " 条材质前缀）");
             }
             catch (Exception e)
             {
                 // 读坏了就退回内置默认，绝不让导出因为一个文本文件挂掉
-                Apply(BuildDefaults());
+                Apply(Parse(DefaultFileText.Split('\n')));
                 _loaded = false;
                 KKPEHeightLockPlugin.Log.LogWarning("[规则] 读规则文件失败，改用内置默认：" + e.Message);
             }
@@ -164,6 +161,7 @@ namespace KKPEHeightLock
         private sealed class Data
         {
             public readonly List<IdRule> SphereIds = new List<IdRule>();
+            public readonly List<NameRule> Items = new List<NameRule>();
             public readonly List<NameRule> SphereNames = new List<NameRule>();
             public readonly List<NameRule> CapsuleNames = new List<NameRule>();
             public readonly List<NameRule> TextNames = new List<NameRule>();
@@ -172,12 +170,12 @@ namespace KKPEHeightLock
             public readonly List<NameRule> CensorMatPrefixes = new List<NameRule>();
             public readonly List<NameRule> PixelateShaders = new List<NameRule>();
             public bool MatHidesObject;
-            public bool KeepVisibleOpenParent;
         }
 
         private static void Apply(Data d)
         {
             _sphereIds = d.SphereIds;
+            _items = d.Items;
             _sphereNames = d.SphereNames;
             _capsuleNames = d.CapsuleNames;
             _textNames = d.TextNames;
@@ -186,7 +184,6 @@ namespace KKPEHeightLock
             _censorMatPrefixes = d.CensorMatPrefixes;
             _pixelateShaders = d.PixelateShaders;
             _matHidesObject = d.MatHidesObject;
-            _keepVisibleOpenParent = d.KeepVisibleOpenParent;
         }
 
         /// <summary>
@@ -203,11 +200,8 @@ namespace KKPEHeightLock
         /// </summary>
         private static Data Parse(string[] lines)
         {
-            var d = BuildDefaults();
+            var d = new Data();
             if (lines == null) return d;
-
-            // 有内容的文件：先清空，全按文件来（缺段 = 该段不隐藏）
-            d = new Data();
             string section = "";
             int lineNo = 0, bad = 0;
 
@@ -238,6 +232,9 @@ namespace KKPEHeightLock
                 {
                     switch (section)
                     {
+                        case "item":
+                            AddName(d.Items, key, val);
+                            break;
                         case "sphere":
                             if (key == "id") AddId(d.SphereIds, val);
                             else AddName(d.SphereNames, key, val);
@@ -246,8 +243,7 @@ namespace KKPEHeightLock
                             AddName(d.CapsuleNames, key, val);
                             break;
                         case "keepvisible":
-                            if (key == "open_parent") d.KeepVisibleOpenParent = ParseBool(val);
-                            else AddName(d.KeepNames, key, val);
+                            if (key != "open_parent") AddName(d.KeepNames, key, val);
                             break;
                         case "text":
                             AddName(d.TextNames, key, val);
@@ -282,6 +278,10 @@ namespace KKPEHeightLock
             int kind;
             switch (key)
             {
+                case "glob":
+                case "wildcard":
+                    kind = KindGlob;
+                    break;
                 case "prefix":
                 case "mat_prefix":
                     kind = KindPrefix;
@@ -316,123 +316,34 @@ namespace KKPEHeightLock
             return v == "1" || v == "true" || v == "yes" || v == "on";
         }
 
-        private static Data BuildDefaults()
+        private static string DefaultFileText
         {
-            var d = new Data();
-
-            // 去球：KKS 的光球是 group=14 / no=1002（p_koi_stu_glow00_00）。
-            // 同族 glow01~08 是円柱/輪/リング/ペンライト，属于正常装饰，不能一起藏。
-            d.SphereIds.Add(new IdRule { Group = 14, No = 1002 });
-            d.SphereNames.Add(new NameRule { Value = "item_o_sphere", Kind = KindPrefix });
-            d.SphereNames.Add(new NameRule { Value = "p_koi_stu_glow00_00", Kind = KindPrefix });
-            d.SphereNames.Add(new NameRule { Value = "o_sphere", Kind = KindContains });
-
-            // 去遮挡：胶囊道具的显示名随游戏语言变，四种都认
-            d.CapsuleNames.Add(new NameRule { Value = "カプセル", Kind = KindContains });
-            d.CapsuleNames.Add(new NameRule { Value = "캡슐", Kind = KindContains });
-            d.CapsuleNames.Add(new NameRule { Value = "胶囊", Kind = KindContains });
-            d.CapsuleNames.Add(new NameRule { Value = "capsule", Kind = KindContains });
-
-            // Studio Text Plugin 的文字对象
-            d.TextNames.Add(new NameRule { Value = "-text plugin", Kind = KindPrefix });
-
-            // 去码：树节点名 / 材质名 / shader 名命中任一关键词就整块藏
-            string[] censorKeys =
+            get
             {
-                "censorship", "censor", "mosaic", "pixelate",
-                "モザイク", "馬賽克", "马赛克", "圣光", "聖光"
-            };
-            for (int i = 0; i < censorKeys.Length; i++)
-                d.CensorNames.Add(new NameRule { Value = censorKeys[i], Kind = KindContains });
-
-            // 像素马赛克：shader 命中就把 PixelSize 设成 1
-            d.PixelateShaders.Add(new NameRule { Value = "custom/pixelate", Kind = KindEquals });
-
-            // 圣光/模糊层：材质名以这些开头 → 换透明 shader + alpha=0
-            d.CensorMatPrefixes.Add(new NameRule { Value = "censoreffectmat", Kind = KindPrefix });
-            d.CensorMatPrefixes.Add(new NameRule { Value = "blur_", Kind = KindPrefix });
-
-            // 默认只压材质、不藏对象：模型自带 censorship 材质很常见，藏了会连父级道具一起消失
-            d.MatHidesObject = false;
-
-            // 永不禁用的白名单：[Keep] 命中就放过。
-            // 阴茎那套模型的材质/对象名带 censor 字样很常见，默认一律不动。
-            d.KeepNames.Add(new NameRule { Value = "penis", Kind = KindContains });
-
-            return d;
+                using (var stream = typeof(HideRules).Assembly.GetManifestResourceStream("HideRules.ini"))
+                using (var reader = new StreamReader(stream)) return reader.ReadToEnd();
+            }
         }
 
-        private const string DefaultFileText =
-@"; ============================================================
-; 场景隐藏规则（去球 / 去胶囊 / 去文字遮挡 / 去码）
-;
-; 语法：段名 + 匹配方式 = 值
-;   [Sphere]   去无用球体
-;   [Capsule]  去遮挡胶囊
-;   [Text]     Studio Text Plugin 的文字对象
-;   [Censor]   去码（按名字藏 + 按材质/ shader 处理）
-;
-; 匹配方式：
-;   prefix   = 值    名字以…开头
-;   contains = 值    名字包含…（也可以直接写 值，默认就是包含）
-;   equals   = 值    名字完全等于…
-;   id       = 组:编号   道具表的 group:no（仅 [Sphere]）
-;   shader   = 值    （仅 [Censor]）像素马赛克 shader，完全匹配
-;   mat_prefix = 值  （仅 [Censor]）圣光/模糊材质名前缀
-;
-; 名字一律不区分大小写。删掉某段 = 那一段什么也不藏。
-; 改完保存即生效（下次去球/去码时重新读），不用重启游戏。
-; ============================================================
+        private static bool Glob(string text, string pattern)
+        {
+            int i = 0, j = 0, star = -1, retry = 0;
+            while (i < text.Length)
+            {
+                if (j < pattern.Length && pattern[j] == '*') { star = j++; retry = i; }
+                else if (j < pattern.Length && (pattern[j] == '?' || pattern[j] == text[i])) { i++; j++; }
+                else if (star >= 0) { j = star + 1; i = ++retry; }
+                else return false;
+            }
+            while (j < pattern.Length && pattern[j] == '*') j++;
+            return j == pattern.Length;
+        }
 
-[Sphere]
-; KKS 的「光球」道具（道具表 14:1002 → p_koi_stu_glow00_00）
-; 同族 glow01~08 是円柱/輪/リング/ペンライト，属于正常装饰，别加进来
-id = 14:1002
-prefix = item_O_Sphere
-prefix = p_koi_stu_glow00_00
-contains = O_Sphere
-
-[Capsule]
-; 遮挡胶囊：显示名随游戏语言变，四种都列上
-contains = カプセル
-contains = 캡슐
-contains = 胶囊
-contains = capsule
-
-[Text]
-; Studio Text Plugin 生成的文字对象（名字形如 -Text Plugin:xxx）
-prefix = -Text Plugin
-
-[Censor]
-; 树节点名 / 材质名 / shader 名命中任一关键词 → 整个对象藏掉
-contains = censorship
-contains = censor
-contains = mosaic
-contains = pixelate
-contains = モザイク
-contains = 馬賽克
-contains = 马赛克
-contains = 圣光
-contains = 聖光
-
-; shader 命中 → PixelSize 设 1（像素马赛克）
-shader = Custom/Pixelate
-
-; 材质名以这些开头 → 换透明 shader + alpha = 0（圣光 / 模糊层）
-mat_prefix = CensorEffectMat
-mat_prefix = blur_
-
-; 材质名命中上面的关键词时，要不要连整个对象一起藏。
-; 默认 false —— 模型自带的 censorship 材质（epenis 那类阴茎模型就有）会被误判，
-; 一旦藏对象会把道具连带父级（例：Exercise Bike）一起弄消失。想要旧行为写 true。
-mat_hides_object = false
-
-[KeepVisible]
-; 这里的名字命中 → 强制显示，并把被关掉的父级文件夹一起打开。
-; 用于「卡里作者把道具存成隐藏、但导出时又要它出现」的情况。留空 = 不强制任何东西。
-; 例（注意前面有分号才是注释，要生效就去掉分号）：
-; contains = penis7
-";
+        internal static void Reload()
+        {
+            _loaded = false;
+            Load();
+        }
 
         private static void WriteDefault(string path)
         {

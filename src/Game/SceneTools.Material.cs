@@ -563,6 +563,8 @@ namespace KKPEHeightLock
                 foreach (var oci in snapshot)
                 {
                     if (oci == null) continue;
+                    string treePath = TreePathNames(oci);
+                    if (HideRules.IsKeepVisible(treePath)) continue;
 
                     // ---- 1) 材质级：像素马赛克 / 圣光模糊
                     // 材质命中只做「把马赛克效果压掉」，默认**不**作为隐藏整个对象的理由：
@@ -572,6 +574,7 @@ namespace KKPEHeightLock
                     bool censorMat = false;
                     string matchedMat = null;
                     var item = oci as Studio.OCIItem;
+                    if (item != null && HideRules.IsKeepVisible(item.objectItem?.name)) continue;
                     if (item != null && item.objectItem != null)
                     {
                         try
@@ -581,12 +584,12 @@ namespace KKPEHeightLock
                             {
                                 foreach (var r in renderers)
                                 {
-                                    if (r == null) continue;
+                                    if (r == null || HideRules.IsKeepVisible(r.name)) continue;
                                     var mats = r.materials;
                                     if (mats == null) continue;
                                     foreach (var mat in mats)
                                     {
-                                        if (mat == null) continue;
+                                        if (mat == null || HideRules.IsKeepVisible(mat.name)) continue;
                                         // 材质名去掉 (Instance) 后缀再 Trim
                                         string name = mat.name.Replace("(Instance)", "").Trim();
                                         string shader = mat.shader != null ? (mat.shader.name ?? "") : "";
@@ -620,13 +623,10 @@ namespace KKPEHeightLock
                     }
 
                     // ---- 2) 名字级：树节点（含父级目录）命中关键词 → 整块删掉
-                    string treePath = TreePathNames(oci);
-                    bool byName = HideRules.IsCensorName(treePath);
+                    bool byName = HideRules.IsCensorName(treePath)
+                        || HideRules.IsCensorName(oci.treeNodeObject?.textName?.Trim());
                     bool byMat = HideRules.MatHidesObject && censorMat;
                     if (!byName && !byMat) continue;
-
-                    // 白名单优先
-                    if (HideRules.IsKeepVisible(treePath)) continue;
 
                     bool visible = true;
                     try { visible = oci.treeNodeObject == null || oci.treeNodeObject.visible; }
