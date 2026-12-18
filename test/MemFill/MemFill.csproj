@@ -7,14 +7,14 @@
     <LangVersion>7.3</LangVersion>
     <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
     <AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
-    <TargetFrameworkRootPath>D:\game\LL\LL2\K_K_S\KK_SceneCardFittingToolkit\_refasm\</TargetFrameworkRootPath>
+    <TargetFrameworkRootPath>$(MSBuildThisFileDirectory)..\..\_refasm\</TargetFrameworkRootPath>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <DebugType>none</DebugType>
     <Optimize>true</Optimize>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>bin\</OutputPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <GameDir>D:\game\LL\LL2\K_K_S</GameDir>
+    <GameDir>$(MSBuildThisFileDirectory)..\..\..</GameDir>
   </PropertyGroup>
 
   <ItemGroup>

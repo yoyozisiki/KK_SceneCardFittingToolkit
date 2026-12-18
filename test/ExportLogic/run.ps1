@@ -1,6 +1,6 @@
 ﻿$ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$dotnet = 'D:\game\LL\dotnet8\dotnet.exe'
+$dotnet = Join-Path $root '.dotnet\dotnet.exe'
 if (-not (Test-Path $dotnet)) { $dotnet = 'dotnet' }
 $ffmpeg = Join-Path $root '..\BepInEx\plugins\VideoExport\ffmpeg\ffmpeg-64.exe'
 if (-not (Test-Path $ffmpeg)) { $ffmpeg = 'ffmpeg' }

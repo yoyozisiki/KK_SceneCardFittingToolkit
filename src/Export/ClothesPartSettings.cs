@@ -29,6 +29,7 @@ namespace KKPEHeightLock
             var arr = Values;
             if (slot < 0 || slot >= arr.Length) return;
             arr[slot] = value;
+            if (slot == 8) arr[7] = value;
             string text = ClothesCatalog.FormatClothesParts(arr);
             _loaded = text;
             Cfg.ExportClothesParts.Value = text;

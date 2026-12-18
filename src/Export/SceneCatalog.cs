@@ -294,12 +294,18 @@ namespace KKPEHeightLock
         }
 
         /// <summary>搜索匹配的卡（拍平，忽略目录层级）。</summary>
-        public static void Matching(string query, List<SceneEntry> into)
+        public static void Matching(string dir, string query, List<SceneEntry> into)
         {
             into.Clear();
-            if (string.IsNullOrEmpty(query)) return;
             var idx = Filter(query);
-            for (int i = 0; i < idx.Count; i++) into.Add(_items[idx[i]]);
+            string prefix = string.IsNullOrEmpty(dir) ? "" : dir.TrimEnd('/') + "/";
+            foreach (int index in idx)
+            {
+                var e = _items[index];
+                var folder = e.rel ?? "";
+                if (string.Equals(folder, dir, StringComparison.OrdinalIgnoreCase)
+                    || folder.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) into.Add(e);
+            }
         }
 
         /// <summary>某个目录（含子目录）的勾选统计，给文件夹图标上的方框用。</summary>

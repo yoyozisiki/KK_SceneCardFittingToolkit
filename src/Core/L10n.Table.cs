@@ -10,15 +10,6 @@ namespace KKPEHeightLock
             new Dictionary<string, string>(StringComparer.Ordinal)
             {
                 { "0 = 不处理", "0 = off" },
-                { "柔光高光（女性服装、头发、饰品）", "Glossy clothing, hair and accessories" },
-                { "PMX 外观 · 全部 female（实验）", "PMX appearance · All female characters (experimental)" },
-                { "扫描 UserData/chara", "Scan UserData/chara" },
-                { "关闭 PMX", "Disable PMX" },
-                { "未找到 PMX", "No PMX files found" },
-                { "应用到当前场景的女性角色", "Apply to women in the current scene" },
-                { "套用到选中的女性或导入道具", "Apply to selected women or imported items" },
-                { "暗部补光 / PMX", "Shadow fill / PMX" },
-                { "高光", "Highlights" },
                 { "部件隐藏", "Hide parts" },
                 { "编辑 INI", "Edit INI" },
                 { "重新加载", "Reload" },
@@ -78,7 +69,7 @@ namespace KKPEHeightLock
                 { "社团", "Club" },
                 { "便服", "Casual" },
                 { "睡衣", "Sleepwear" },
-                { "部件三态(展开/收起)", "Clothing states (expand / collapse)" },
+                { "部件显隐(展开/收起)", "Clothing states (expand / collapse)" },
                 { "上衣", "Top" },
                 { "下衣", "Bottom" },
                 { "内衣", "Bra" },
@@ -221,7 +212,6 @@ namespace KKPEHeightLock
                 { "手套", "Gloves" },
                 { "连裤袜", "Pantyhose" },
                 { "袜子", "Socks" },
-                { "室内鞋", "Indoor shoes" },
                 { " 张卡", " cards" },
                 // ---- 场景播放器 / 卡片描述里的动态拼接片段
                 { "时间轴 ", "Timeline " },

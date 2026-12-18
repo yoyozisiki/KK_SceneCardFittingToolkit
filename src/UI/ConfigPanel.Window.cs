@@ -12,6 +12,8 @@ namespace KKPEHeightLock
 {
 public static partial class ConfigPanel
     {
+        private static int _lastModal, _lastModalFrame = -2;
+
         internal static void OnGUI()
         {
             // ReShade 通路下截图抓的是最终画面，本插件的 IMGUI 会被录进视频，导出期间不画
@@ -37,25 +39,35 @@ public static partial class ConfigPanel
             // 批量导出窗口（同一套缩放矩阵，保证和主窗口比例一致）
             AutoExportPanel.OnGUI();
 
-            // 选卡 / 选目录弹框最后画、depth 更低，否则会被批量导出面板整块盖住
-            if (_cardPickerVisible || _subdirPickerVisible)
+            // Unity retains the modal ID until the end of the frame. Leave a gap
+            // when switching directly from one child window to another.
+            int modal = MaterialDialog.Visible ? MaterialDialog.Id : _cardPickerVisible ? CardPickWindowId :
+                _subdirPickerVisible ? SubdirPickWindowId : 0;
+            if (modal != 0 && (modal == _lastModal || Time.frameCount > _lastModalFrame + 1))
             {
+                _lastModal = modal;
+                _lastModalFrame = Time.frameCount;
                 int oldDepth = GUI.depth;
                 GUI.depth = -2100;
                 try
                 {
-                    if (_cardPickerVisible)
-                        GUI.Window(CardPickWindowId, _cardPickerRect, DrawCardPicker,
-                            _cardPickTarget == 2 ? L10n.T("选择次角色卡（可多选）") : L10n.T("选择角色卡"),
+                    if (modal == MaterialDialog.Id) MaterialDialog.Show(scale);
+                    else if (modal == CardPickWindowId)
+                    {
+                        _cardPickerRect.width = Mathf.Min(900, Screen.width / scale - 16);
+                        _cardPickerRect.height = Mathf.Min(660, Screen.height / scale - 16);
+                        _cardPickerRect.x = Mathf.Clamp(_cardPickerRect.x, 0, Screen.width / scale - _cardPickerRect.width);
+                        _cardPickerRect.y = Mathf.Clamp(_cardPickerRect.y, 0, Screen.height / scale - _cardPickerRect.height);
+                        _cardPickerRect = GUI.ModalWindow(CardPickWindowId, _cardPickerRect, DrawCardPicker,
+                            _cardPickTarget == 3 ? L10n.T("选择皮肤模板 · 女角色卡") : _cardPickTarget == 2 ? L10n.T("选择次角色卡（可多选）") : L10n.T("选择角色卡"),
                             AutoExportPanel.ThemeWindow);
-                    if (_subdirPickerVisible)
-                        GUI.Window(SubdirPickWindowId, _subdirPickerRect, DrawSubdirPicker,
+                    }
+                    else
+                        _subdirPickerRect = GUI.ModalWindow(SubdirPickWindowId, _subdirPickerRect, DrawSubdirPicker,
                             L10n.T("选择子目录"), AutoExportPanel.ThemeWindow);
+                    GUI.BringWindowToFront(modal);
                 }
-                finally
-                {
-                    GUI.depth = oldDepth;
-                }
+                finally { GUI.depth = oldDepth; }
             }
 
             GUI.matrix = oldMatrix;
@@ -83,6 +95,7 @@ public static partial class ConfigPanel
                 if (_cardPickerVisible) rects.Add(ScreenRect(_cardPickerRect, scale));
                 if (_subdirPickerVisible) rects.Add(ScreenRect(_subdirPickerRect, scale));
 
+                if (MaterialDialog.Visible) rects.Add(ScreenRect(MaterialDialog.Bounds, scale));
                 UiClickBlock.Set(rects);
             }
             catch (Exception)
@@ -247,15 +260,11 @@ public static partial class ConfigPanel
             GUILayout.EndHorizontal();
 
             // 部件三态(收纳,默认收起)
-            _clothesPartsExpanded = GUILayout.Toggle(_clothesPartsExpanded, L10n.T("部件三态(展开/收起)"));
+            _clothesPartsExpanded = GUILayout.Toggle(_clothesPartsExpanded, L10n.T("部件显隐(展开/收起)"));
             if (_clothesPartsExpanded)
             {
-                DrawClothesPartRow(L10n.T("上衣"), 0);
-                DrawClothesPartRow(L10n.T("下衣"), 1);
-                DrawClothesPartRow(L10n.T("内衣"), 2);
-                DrawClothesPartRow(L10n.T("内裤"), 3);
-                DrawClothesPartRow(L10n.T("袜"), 10);
-                DrawClothesPartRow(L10n.T("鞋"), 11);
+                foreach (int slot in ClothesCatalog.DisplaySlots)
+                    DrawClothesPartRow(ClothesCatalog.ClothesKindLabel(slot), slot);
             }
 
             GUILayout.Space(4);

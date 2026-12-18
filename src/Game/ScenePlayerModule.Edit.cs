@@ -13,10 +13,15 @@ namespace KKPEHeightLock
     public static partial class ScenePlayerModule
     {
 
-        /// <summary>设置单个服装部件状态(0=穿 1=半脱 2=脱)。部件序:0上衣1下衣2内衣3内裤4泳衣上5泳衣下6泳衣上2 7泳衣下2 8裤袜9连裤袜10袜11鞋</summary>
+        /// <summary>0 穿，1/2 半脱，3 脱。鞋子联动室内外槽。</summary>
         public static void SetClothesPart(Studio.OCIChar chara, int part, int state)
         {
-            try { if (chara != null) chara.SetClothesState(part, (byte)state); }
+            try
+            {
+                if (chara == null) return;
+                chara.SetClothesState(part, (byte)state);
+                if (part == 8) chara.SetClothesState(7, (byte)state);
+            }
             catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning(e.ToString()); }
         }
 

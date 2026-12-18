@@ -67,14 +67,11 @@ public static partial class ConfigPanel
         private static void DrawClothesPartRow(string partName, int partIndex)
         {
             GUILayout.BeginHorizontal();
-            GUILayout.Label(partName, GUILayout.Width(44));
+            GUILayout.Label(partName, GUILayout.Width(64));
             var chara = ScenePlayerModule.CurrentEditChar();
-            if (GUILayout.Button(L10n.T("穿"), GUILayout.Width(48), GUILayout.Height(28)))
-                ScenePlayerModule.SetClothesPart(chara, partIndex, 0);
-            if (GUILayout.Button(L10n.T("半脱"), GUILayout.Width(48), GUILayout.Height(28)))
-                ScenePlayerModule.SetClothesPart(chara, partIndex, 1);
-            if (GUILayout.Button(L10n.T("脱"), GUILayout.Width(48), GUILayout.Height(28)))
-                ScenePlayerModule.SetClothesPart(chara, partIndex, 2);
+            foreach (int state in ClothesCatalog.ClothesKindStates(partIndex))
+                if (GUILayout.Button(ClothesCatalog.ClothesStateLabel(state), GUILayout.Width(62), GUILayout.Height(28)))
+                    ScenePlayerModule.SetClothesPart(chara, partIndex, state);
             GUILayout.EndHorizontal();
         }
     }

@@ -207,11 +207,11 @@ namespace KKPEHeightLock
         }
 
         /// <summary>按关键词搜卡（拍平，忽略层级）。</summary>
-        public static void Search(string query, List<CardNode> into)
+        public static void Search(CardNode folder, string query, List<CardNode> into)
         {
             into.Clear();
-            if (string.IsNullOrEmpty(query) || _root == null) return;
-            SearchNode(_root, query, into);
+            if (string.IsNullOrEmpty(query) || folder == null) return;
+            SearchNode(folder, query, into);
         }
 
         private static void SearchNode(CardNode n, string query, List<CardNode> into)

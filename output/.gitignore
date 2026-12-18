@@ -4,3 +4,6 @@
 !.gitignore
 !README.md
 !安装说明.txt
+
+!run.bat
+!install.ps1

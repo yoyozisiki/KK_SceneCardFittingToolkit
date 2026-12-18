@@ -75,6 +75,20 @@ namespace KKPEHeightLock
             Cfg.ExportSubCards.Value = sb.ToString();
         }
 
+        // Keep all out-of-scope selections and their original ordering.
+        internal static void ChangeScope(List<string> paths, bool? select)
+        {
+            var scope = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var path in paths) scope.Add(Norm(path));
+            var next = new List<string>();
+            foreach (var path in Subs)
+                if (select == true || !scope.Contains(Norm(path))) next.Add(path);
+            if (select != false)
+                foreach (var path in paths)
+                    if (scope.Remove(Norm(path)) && !Contains(path)) next.Add(path);
+            SetSubs(next);
+        }
+
         public static void ClearSubs()
         {
             SetSubs(null);

@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.3.0";
+        public const string Version = "3.5.0";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -64,6 +64,7 @@ namespace KKPEHeightLock
             TryPatch(harmony, typeof(HeightLockPatches), "身高锁");
             TryPatch(harmony, typeof(BodyPreservePatches), "换人保留体型");
             TryPatch(harmony, typeof(ScenePathPatches), "场景卡路径记录");
+            TryPatch(harmony, typeof(FemaleListFilter), "工作室女卡列表");
             GameSaveSuppress.Install(harmony);
         }
 
@@ -83,6 +84,7 @@ namespace KKPEHeightLock
 
         private void Start()
         {
+            MaterialDialog.Install(new Harmony(GUID));
             StudioSaveLoadApi.SceneLoad += OnSceneLoad;
             // 同一个事件也用来判断「Studio 启动完成」：订阅要早，否则会漏掉默认场景那次
             AutoExport.HookSceneLoadEvent();
@@ -159,7 +161,7 @@ namespace KKPEHeightLock
             // 刷新场景播放器列表(更新当前场景索引)
             ScenePlayerModule.RefreshSceneList();
 
-            if (!Cfg.AutoReplaceOnLoad.Value) return;
+            if (AutoExport.Running || !Cfg.AutoReplaceOnLoad.Value) return;
 
             // 场景加载后角色需要几帧才完全构建,延迟执行
             Logger.LogMessage($"{PluginName}: scene loaded, will replace characters by sex");

@@ -10,11 +10,13 @@ namespace KKPEHeightLock
     /// </summary>
     public static class ClothesCatalog
     {
+        // Studio order. The saved configuration still uses the native nine indices.
+        internal static readonly int[] DisplaySlots = { 0, 1, 2, 3, 5, 4, 6, 8 };
         private static string[] _clothesKindNames;
 
         /// <summary>
         /// ChaFileDefine.ClothesKind 的成员名，顺序就是 SetClothesState 的 kind 参数。
-        /// KKS 是 9 个：top, bottom, bra, shorts, gloves, pantyhose, socks, shoes, shoes_inner。
+        /// KKS 是 9 个：top, bottom, bra, shorts, gloves, pantyhose, socks, shoes_inner, shoes_outer。
         /// 用 Enum.GetNames 取而不是写死 —— KK 只有 8 个，写死会越界。
         /// </summary>
         public static string[] Names
@@ -49,9 +51,9 @@ namespace KKPEHeightLock
                 case "pantst":
                 case "pantyhose": return L10n.T("连裤袜");
                 case "socks": return L10n.T("袜子");
-                case "shoes": return L10n.T("鞋");
-                case "shoes_inner": return L10n.T("室内鞋");
-                case "shoes_outer": return L10n.T("鞋");
+                case "shoes": return L10n.T("鞋子");
+                case "shoes_inner":
+                case "shoes_outer": return L10n.T("鞋子");
                 default: return names[i];
             }
         }

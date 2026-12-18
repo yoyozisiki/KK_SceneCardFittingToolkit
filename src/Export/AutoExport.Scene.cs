@@ -250,7 +250,7 @@ namespace KKPEHeightLock
                 ci.SetAccessoryStateAll(true);
 
                 // 2) 再按当前衣服状态收一遍：上衣半脱时挂在衣服上的饰品要跟着藏
-                int synced = ApplyClothingStateToAccessories(ci);
+                string sync = ApplyClothingStateToAccessories(ci);
 
                 // 3) 卡片自己标了「隐藏」的槽，按卡还原
                 int hidden = 0;
@@ -266,39 +266,91 @@ namespace KKPEHeightLock
                     }
                 }
 
-                Log($"换人后饰品处理：全部显示 → 按衣服状态同步{(synced > 0 ? "（AccStateSync 生效）" : "（未找到 AccStateSync）")}"
-                    + $" → 按卡还原隐藏 {hidden} 个（共 {(parts != null ? parts.Length : 0)} 槽）");
+                Log($"换人后饰品处理：全部显示 → {sync} → 按卡还原隐藏 {hidden} 个（共 {(parts != null ? parts.Length : 0)} 槽）");
             }
             catch (Exception e) { Log("[提示] 显示全部饰品失败：" + e.Message); }
         }
 
-        /// <summary>
-        /// 按「当前衣服状态」重算各饰品槽的显隐。
-        /// AccStateSync 是可选依赖，全部走反射；没装就只保留「全部显示」。
-        /// 返回生效的槽数。
-        /// </summary>
-        private static int ApplyClothingStateToAccessories(ChaControl ci)
+        private const string SyncId = "madevil.kk.ass";
+        private const string StatesId = "Accessory_States";
+        private static bool _reportedMissingSync, _reportedConflict;
+        private static readonly Lazy<bool> StatesInstalled = new Lazy<bool>(() => Installed("KKS_Accessory_States.dll"));
+        private static readonly Lazy<bool> SyncInstalled = new Lazy<bool>(() => Installed("KKS_AccStateSync.dll"));
+
+        // HF's Accessory States 1.6 is filtered out of CharaStudio by BepInProcess.
+        // Discover installations once without loading either assembly into Studio.
+        private static bool Installed(string file)
         {
-            if (ci == null) return 0;
             try
             {
-                // ---- 1) 找 AccStateSync 的入口类型（先按全名，再按程序集扫）
-                var t = HarmonyLib.AccessTools.TypeByName("AccStateSync.AccStateSync");
-                if (t == null)
+                foreach (var path in Directory.EnumerateFiles(BepInEx.Paths.PluginPath, file, SearchOption.AllDirectories))
+                    if (string.Equals(Path.GetFileName(path), file, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return false;
+        }
+
+        // Read only the existing extended-data keys. Never deserialize or apply plugin rules here.
+        private static bool HasAccessoryData(ChaControl ci)
+        {
+            if (ci == null) return false;
+            var api = Type.GetType("ExtensibleSaveFormat.ExtendedSave, KKS_ExtensibleSaveFormat", false);
+            if (api == null) return false;
+            try
+            {
+                return HasRules(ci.nowCoordinate, typeof(ChaFileCoordinate)) || HasRules(ci.chaFile, typeof(ChaFile));
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogDebug("饰品扩展数据检测失败 " + e.GetBaseException().Message);
+                return false;
+            }
+
+            bool HasRules(object card, Type type)
+            {
+                if (card == null) return false;
+                var read = api.GetMethod("GetExtendedDataById", new[] { type, typeof(string) });
+                foreach (string id in new[] { SyncId, StatesId })
                 {
-                    foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                    var data = read?.Invoke(null, new[] { card, id });
+                    if (data == null || !(data.GetType().GetField("data")?.GetValue(data) is IDictionary values)) continue;
+                    foreach (var key in new[] { "TriggerPropertyList", "CoordinateData" })
+                        if (values[key] is byte[] bytes && bytes.Length > 0) return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 按「当前衣服状态」重算各饰品槽的显隐。
+        /// 返回同步结果，零个匹配槽不代表插件未加载。
+        /// </summary>
+        private static string ApplyClothingStateToAccessories(ChaControl ci)
+        {
+            try
+            {
+                var plugins = BepInEx.Bootstrap.Chainloader.PluginInfos;
+                bool loaded = plugins.TryGetValue(SyncId, out var plugin) && plugin.Instance != null;
+                bool hasStates = plugins.ContainsKey(StatesId) || StatesInstalled.Value;
+                bool sync = loaded || SyncInstalled.Value;
+                if (hasStates && sync && !_reportedConflict)
+                {
+                    Log("[饰品] 检测到 AccStateSync 和 Accessory States 同时安装，两个插件声明不兼容");
+                    _reportedConflict = true;
+                }
+                if (!loaded)
+                {
+                    if (hasStates) return "已检测到 Accessory States";
+                    if (sync) return "AccStateSync 已安装，工作室未加载";
+                    if (!_reportedMissingSync && HasAccessoryData(ci))
                     {
-                        var an = asm.GetName().Name;
-                        if (an == null || an.IndexOf("AccStateSync", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                        t = asm.GetType("AccStateSync.AccStateSync");
-                        if (t != null) break;
+                        Log("[饰品] 卡片含饰品联动数据，未检测到 AccStateSync 或 Accessory States，仍按卡还原隐藏槽");
+                        _reportedMissingSync = true;
                     }
+                    return "按卡处理";
                 }
-                if (t == null)
-                {
-                    Log("[提示] 场景里没加载 AccStateSync（找不到 AccStateSync.AccStateSync 类型），饰品只能全部显示");
-                    return 0;
-                }
+                var t = plugin.Instance.GetType();
 
                 // ---- 2) 拿这个角色的状态控制器
                 object ctrl = null;
@@ -325,7 +377,7 @@ namespace KKPEHeightLock
                 if (ctrl == null)
                 {
                     Log("[提示] 这个角色身上没有 AccStateSync 控制器（插件没对它生效），跳过按衣服状态同步");
-                    return 0;
+                    return "AccStateSync 无角色控制器";
                 }
 
                 var ct = ctrl.GetType();
@@ -346,7 +398,7 @@ namespace KKPEHeightLock
                 // RefKind 是衣服部件编号，RefState 是该部件状态；当前部件状态等于 RefState
                 // 时这条生效，同一个槽多条生效时取 Priority 最大的。
                 var states = ci.fileStatus != null ? ci.fileStatus.clothesState : null;
-                if (states == null) return 0;
+                if (states == null) return "AccStateSync 无服装状态";
 
                 int curCoord = -1;
                 try
@@ -362,7 +414,7 @@ namespace KKPEHeightLock
                 if (raw == null)
                 {
                     Log("[提示] 拿不到 AccStateSync 的 TriggerPropertyList，饰品无法按衣服状态收");
-                    return 0;
+                    return "AccStateSync 规则表不可用";
                 }
 
                 // 按槽位归堆（只留当前服装槽的规则）
@@ -431,12 +483,12 @@ namespace KKPEHeightLock
                 Log("[饰品] 规则表共 " + total + " 条，按当前衣服状态生效 " + changed
                     + " 个槽（藏起 " + hiddenCount + " 个，服装槽 #" + curCoord + "）"
                     + (sb.Length > 0 ? "：" + sb.ToString() : ""));
-                return changed;
+                return changed > 0 ? $"AccStateSync 同步 {changed} 槽" : "AccStateSync 已加载，本次同步 0 槽";
             }
             catch (Exception e)
             {
                 Log("[提示] 按衣服状态同步饰品失败：" + e.GetType().Name + " " + e.Message);
-                return 0;
+                return "AccStateSync 同步异常";
             }
         }
 

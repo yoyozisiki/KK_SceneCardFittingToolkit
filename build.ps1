@@ -29,7 +29,7 @@ $proj = Join-Path $root 'KK_SceneCardFittingToolkit.csproj'
 $built = Join-Path $root 'bin\KK_SceneCardFittingToolkit.dll'
 
 $dotnet = 'dotnet'
-$pinned = 'D:\game\LL\dotnet8\dotnet.exe'
+$pinned = Join-Path $root '.dotnet\dotnet.exe'
 if (Test-Path $pinned) { $dotnet = $pinned }
 
 $buildArgs = @('build', $proj, '-c', 'Release', '--nologo')
@@ -56,7 +56,7 @@ if (Test-Path $src) {
 }
 
 $targets = @(
-    @{ Name = '游戏目录'; Path = 'D:\game\LL\LL2PURE\K_K_S\BepInEx\plugins\kk_scenecardfittingtoolkit.dll' },
+    @{ Name = '游戏目录'; Path = (Join-Path $root '..\BepInEx\plugins\kk_scenecardfittingtoolkit.dll') },
     @{ Name = 'output  '; Path = (Join-Path $root 'output\BepInEx\plugins\kk_scenecardfittingtoolkit.dll') }
 )
 

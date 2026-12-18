@@ -8,6 +8,7 @@ namespace KKPEHeightLock
     public static partial class ConfigPanel
     {
         private static CardNode _cardDir;
+        private static bool _loadingNames;
         private static Vector2 _cardScroll;
         private static string _cardSearch = "";
         private static float _cardGridH = 380f;
@@ -28,7 +29,9 @@ namespace KKPEHeightLock
 
             // 后端：确保扫过 + 每帧补几张角色名（缩略图由 ThumbCache 另算）
             CardLibrary.Ensure(_cardPickerIsFemale);
-            CardLibrary.TickLazy(6);
+            bool loading = CardLibrary.TickLazy(6);
+            if (!string.IsNullOrEmpty(_cardSearch) && (loading || _loadingNames)) _cardViewKey = null;
+            _loadingNames = loading;
             if (_cardDir == null || _cardDirVersion != CardLibrary.Version)
             {
                 _cardDir = CardLibrary.Root;
@@ -63,8 +66,17 @@ namespace KKPEHeightLock
             if (GUILayout.Button(L10n.T("刷新"), stBtn, GUILayout.Width(60), GUILayout.Height(26)))
             {
                 ThumbCache.Clear();
+                string oldDir = _cardDir?.rel;
                 CardLibrary.Rescan(_cardPickerIsFemale);
                 _cardDir = CardLibrary.Root;
+                _cardDirVersion = CardLibrary.Version;
+                if (!string.IsNullOrEmpty(oldDir))
+                    foreach (string segment in oldDir.Split('/'))
+                    {
+                        var child = _cardDir.kids.Find(x => x.name == segment);
+                        if (child == null) break;
+                        _cardDir = child;
+                    }
                 _cardViewKey = null;
             }
             GUILayout.Label(L10n.T("搜索"), stLabel, GUILayout.Width(38));
@@ -78,7 +90,7 @@ namespace KKPEHeightLock
 
             // ---- 路径 + 统计
             string where = !string.IsNullOrEmpty(_cardSearch)
-                ? L10n.T("搜索结果：") + _cardSearch
+                ? (_cardDir?.rel ?? "") + "  " + L10n.T("搜索结果：") + _cardSearch
                 : (_cardDir == null || _cardDir == CardLibrary.Root ? L10n.T("根目录") : _cardDir.rel);
             GUILayout.Label(" " + where + "  (" + _cardView.Count + L10n.T(" 项)")
                 + (multi ? "    " + L10n.T("点卡片加入/移出（左上角数字=替换顺序）；Ctrl+左键文件夹 = 整目录加入") : ""), stLabelSm);
@@ -95,8 +107,9 @@ namespace KKPEHeightLock
             {
                 if (GUILayout.Button(L10n.T("完成"), stBtn, GUILayout.Width(80), GUILayout.Height(26)))
                     _cardPickerVisible = false;
-                if (GUILayout.Button(L10n.T("清空"), stBtn, GUILayout.Width(70), GUILayout.Height(26)))
-                    CardPool.ClearSubs();
+                if (GUILayout.Button(L10n.T("全选"), stBtn, GUILayout.Width(70), GUILayout.Height(26))) ChangeCardScope(true);
+                if (GUILayout.Button(L10n.T("清空"), stBtn, GUILayout.Width(70), GUILayout.Height(26))) ChangeCardScope(false);
+                if (GUILayout.Button(L10n.T("反选"), stBtn, GUILayout.Width(70), GUILayout.Height(26))) ChangeCardScope(null);
                 GUILayout.Label(L10n.T("已选 ") + CardPool.Count, stBold, GUILayout.ExpandWidth(true));
             }
             else
@@ -122,13 +135,22 @@ namespace KKPEHeightLock
 
             if (!string.IsNullOrEmpty(_cardSearch))
             {
-                CardLibrary.Search(_cardSearch, _cardView);
+                CardLibrary.Search(_cardDir, _cardSearch, _cardView);
                 _cardScroll.y = 0f;
                 return;
             }
             if (_cardDir == null) return;
             for (int i = 0; i < _cardDir.kids.Count; i++) _cardView.Add(_cardDir.kids[i]);
             for (int i = 0; i < _cardDir.cards.Count; i++) _cardView.Add(_cardDir.cards[i]);
+        }
+
+        private static void ChangeCardScope(bool? select)
+        {
+            RefreshCardView();
+            var paths = string.IsNullOrEmpty(_cardSearch)
+                ? CardLibrary.AllCards(_cardDir) : _cardView.ConvertAll(card => card.path);
+            CardPool.ChangeScope(paths, select);
+            _statCache.Clear();
         }
 
         private static void GoParentCardDir()

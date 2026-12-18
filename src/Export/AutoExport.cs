@@ -318,6 +318,8 @@ namespace KKPEHeightLock
         /// </summary>
         private static IEnumerator EnsureSkinCache(ExportOptions o)
         {
+            var parts = PartMaterials.Prepare(o.PartCards);
+            while (parts.MoveNext()) yield return parts.Current;
             if (string.IsNullOrEmpty(o.GlobalSkinCard)) yield break;
 
             SetPhase("准备皮肤材质缓存…");
@@ -585,6 +587,7 @@ namespace KKPEHeightLock
 
         private static void Finish()
         {
+            PartMaterials.Clear();
             bool preview = PreviewMode;
             string state = "done";
             string reason = "";

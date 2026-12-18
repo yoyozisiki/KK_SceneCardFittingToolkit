@@ -1,44 +1,15 @@
-# 交付目录（output）
+# Scene Card Fitting Toolkit 3.5.0
 
-这里放的是**能直接覆盖进游戏根目录**的成品，不用再从别处东拼西凑。
+关闭游戏和工作室，解压完整安装包，双击 run.bat。程序会在上级目录查找 CharaStudio.exe，找不到时请选择包含它的游戏根目录。也可以将游戏目录拖到 run.bat 上。
 
-版本：**Scene Card Fitting Toolkit 3.3.0**（`BepInEx/plugins/kk_scenecardfittingtoolkit.dll`）
+安装程序先核对 payload.sha256，再安装缺少的组件。已有同名依赖和配置会保留。更新工具箱 DLL 和监控脚本前会备份到游戏目录的 _backup/SCT-时间戳。若提示已有不同版本，请留意 MaterialEditor 5.0 和 ShaderManagementTool 2.2 的兼容性。监控脚本另需 Python。
 
-## 怎么装
+在工作室的 MaterialEditor 找到 Renderer 标题行，点 Export UVs 左侧的 Copy，输入名称，按需 Ctrl+V 粘贴预览图并确认。到场景卡批量导出 → 全局皮肤 → 全局材质(测试版) 选择部件和预设。单个材质行的 Copy 只保存该层。
 
-把本目录里的东西按原结构覆盖进游戏根目录（`CharaStudio.exe` 所在目录）：
+安装包不含个人存档、卡片、角色服装资源和着色器 zipmod。复现胶衣要另有 Goo 和 Shader Forge/toon_glasses_lod0。ReShade 为选装项。旧版 AccStateSync 与 JetPack 放在 Optional，默认不启用。如确需旧版且没有 ClothesLoadOption 冲突，可执行 run.bat -WithAccStateSync。
 
-```
-<游戏根目录>\
-  BepInEx\plugins\kk_scenecardfittingtoolkit.dll   ← 本插件
-  BepInEx\plugins\VideoExport.dll                  ← 录制，必需
-  BepInEx\plugins\VideoExport\                     ← ffmpeg / gifski / 零拷贝模块
-  BepInEx\plugins\KKSAPI.dll (+ .NativeHelper)      ← 工作室接口，必需
-  BepInEx\plugins\KKSPE.dll                        ← 身高锁 / 碰撞体控制用
-  BepInEx\plugins\Timeline.dll                     ← 读时间轴，必需
-  KKReshade.addon                                  ← 改造版：ReShade 共享内存截图（导出效果要靠它）
-  reshade\KK_BloomVignette.fx                      ← 泛光 + 暗角着色器
-  reshade-shaders\Shaders\                         ← 效果链要用的着色器（见下表）
-  reshade-shaders\Textures\                        ← 对应贴图
-```
+## 从源码打包
 
-`安装说明.txt` 里有更细的依赖版本要求和排错说明。
+先用 .NET SDK 执行 dotnet build -c Release，再执行 ./publish.ps1。游戏根目录默认取项目的上级，也可在编译时传入 -p:GameDir=路径，打包时传入 -GameDir 路径。需要旧版可选项时给打包脚本传入 -LegacyPlugins 旧版插件目录。每次重新编译后重新打包，以更新校验清单。
 
-## 里面每个东西是干什么的
-
-| 文件 | 说明 |
-|---|---|
-| `kk_scenecardfittingtoolkit.dll` | 本插件，由 `KK_SceneCardFittingToolkit/` 源码编译（`dotnet build -c Release`） |
-| `VideoExport.dll` / `VideoExport/` | 逐帧录制 + 编码。`ffmpeg` 必须是完整版（带 H.264/AMF 编码器） |
-| `KKSAPI.dll` | Koikatsu Sunshine Modding API，场景载入事件、工具栏按钮都靠它 |
-| `KKSPE.dll` | 身高骨骼锁、关闭动态骨骼碰撞体吸附用到的类型 |
-| `Timeline.dll` | 读场景卡时间轴、逐帧驱动播放 |
-| `KKReshade.addon` | 改造版 addon：把 ReShade 处理后的画面通过共享内存递给截图插件（导出时泛光/暗角才能进成片）。原版备份在游戏目录的 `KKReshade.addon.orig-20261121` |
-| `reshade/KK_BloomVignette.fx` | 泛光 + 暗角效果，被 `reshade_ini/KK_BloomVignette.ini` 预设引用 |
-| `reshade-shaders/Shaders/` | `KK_BloomVignette.fx`（泛光暗角）、`AMD_Neural_Feed.fx` + `MartysMods_LAUNCHPAD.fx`（AMD 降噪链的运动矢量）、iMMERSE 免费版 6 个（MXAO / SMAA / SOLARIS / FILMGRAIN / SHARPEN）及 `MartysMods/*.fxh` 依赖 |
-
-## 关于 git
-
-这个目录里的二进制（dll / addon / ffmpeg，约 120MB）**不进 git**：
-`output/.gitignore` 已经把内容全忽略，只保留本 README 和 `安装说明.txt`。
-要发版就走 GitHub Releases，把整个 `output` 打 zip 传上去。
+二进制和生成的清单沿用项目约定，仅随发布包分发。请保留各依赖的许可证并核对再分发权限。安装器仅处理清单列出的文件。

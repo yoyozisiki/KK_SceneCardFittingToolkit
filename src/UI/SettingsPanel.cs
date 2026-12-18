@@ -77,39 +77,8 @@ namespace KKPEHeightLock
                 Scroll[_tab].y = Mathf.Max(0, Scroll[_tab].y - Input.mouseScrollDelta.y * 40);
         }
 
-        private static string[] _pmxFiles;
         private static void DrawCharacters()
         {
-            GUILayout.Label(L10n.T("PMX 外观 · 全部 female（实验）"), _section);
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button(L10n.T("扫描 UserData/chara"), _btn, GUILayout.Height(28)))
-                _pmxFiles = Directory.GetFiles(Path.Combine(BepInEx.Paths.GameRootPath, "UserData/chara"), "*.pmx", SearchOption.AllDirectories);
-            if (GUILayout.Button(L10n.T("关闭 PMX"), _btn, GUILayout.Height(28)))
-            {
-                PmxAppearance.RestoreAll();
-                Cfg.PmxPath.Value = "";
-                _pmxFiles = null;
-            }
-            GUILayout.EndHorizontal();
-            if (_pmxFiles != null)
-            {
-                if (_pmxFiles.Length == 0) GUILayout.Label(L10n.T("未找到 PMX"), _labelSm);
-                foreach (var path in _pmxFiles)
-                    if (GUILayout.Button(Path.GetFileName(path), _btn, GUILayout.Height(26)))
-                    {
-                        Cfg.PmxPath.Value = PathFix.ToConfig(path);
-                        _pmxFiles = null;
-                        break;
-                    }
-            }
-            if (!string.IsNullOrEmpty(Cfg.PmxPath.Value))
-            {
-                string path = PathFix.Read(Cfg.PmxPath.Value);
-                GUILayout.Label(Path.GetFileName(path), _labelSm);
-                if (!AutoExport.Running && GUILayout.Button(L10n.T("应用到当前场景的女性角色"), _btn, GUILayout.Height(28)))
-                    PmxAppearance.Apply(path);
-            }
-            HLine();
             GUILayout.Label(L10n.T("替换角色卡"), _section);
             GUILayout.Space(4);
 
@@ -236,16 +205,9 @@ namespace KKPEHeightLock
             GUILayout.EndHorizontal();
             Cfg.ExportAuditSkin.Value = GUILayout.Toggle(Cfg.ExportAuditSkin.Value,
                 L10n.T("录制前检查皮肤亮度并写入日志"), _toggle, GUILayout.Height(28));
-            Cfg.ExportGlossOutfit.Value = GUILayout.Toggle(Cfg.ExportGlossOutfit.Value,
-                L10n.T("柔光高光（女性服装、头发、饰品）"), _toggle, GUILayout.Height(28));
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("暗部补光 / PMX"), _label, GUILayout.Width(160));
-            FloatField(Cfg.GlossFill, 60);
-            GUILayout.Label(L10n.T("高光"), _label, GUILayout.Width(70));
-            FloatField(Cfg.GlossStrength, 60);
-            GUILayout.EndHorizontal();
-            if (!AutoExport.Running && GUILayout.Button(L10n.T("套用到选中的女性或导入道具"), _btn, GUILayout.Height(28)))
-                SceneTools.ApplySelectedGloss();
+            HLine();
+            DrawMaterialSettings();
+            HLine();
             Cfg.ExportShoeLegSkin.Value = GUILayout.Toggle(Cfg.ExportShoeLegSkin.Value,
                 L10n.T("鞋袜独立腿部材质使用 KKLT/Skin"), _toggle, GUILayout.Height(28));
             GUILayout.BeginHorizontal();
@@ -418,7 +380,7 @@ namespace KKPEHeightLock
         {
             var parts = ClothesPartSettings.Values;
             int col = 0;
-            for (int i = 0; i < parts.Length; i++)
+            foreach (int i in ClothesCatalog.DisplaySlots)
             {
                 if (col == 0) GUILayout.BeginHorizontal();
                 GUILayout.Label(ClothesCatalog.ClothesKindLabel(i), _label, GUILayout.Width(58));

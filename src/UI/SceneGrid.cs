@@ -46,11 +46,11 @@ namespace KKPEHeightLock
             // 全选 / 清空 / 反选
             GUILayout.BeginHorizontal();
             if (GUILayout.Button(L10n.T("全选"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
-                SceneCatalog.SetAll(true);
+                ChangeSceneScope(true);
             if (GUILayout.Button(L10n.T("清空"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
-                SceneCatalog.SetAll(false);
+                ChangeSceneScope(false);
             if (GUILayout.Button(L10n.T("反选"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
-                SceneCatalog.InvertAll();
+                ChangeSceneScope(null);
             if (GUILayout.Button(L10n.T("上次勾选"), _btn, GUILayout.Width(84), GUILayout.Height(24)))
             {
                 if (SceneCatalog.Count == 0) SceneCatalog.Scan();
@@ -82,7 +82,7 @@ namespace KKPEHeightLock
             }
 
             string where = !string.IsNullOrEmpty(_search)
-                ? L10n.T("搜索结果：") + _search
+                ? _sceneDir + "  " + L10n.T("搜索结果：") + _search
                 : (string.IsNullOrEmpty(_sceneDir) ? L10n.T("根目录") : _sceneDir);
             GUILayout.Label(" " + where + "  (" + _viewFolders.Count + L10n.T(" 个目录 / ")
                 + _viewCards.Count + L10n.T(" 张卡)"), _labelSm, GUILayout.ExpandWidth(true));
@@ -118,13 +118,20 @@ namespace KKPEHeightLock
             if (!string.IsNullOrEmpty(_search))
             {
                 _viewFolders.Clear();
-                SceneCatalog.Matching(_search, _viewCards);
+                SceneCatalog.Matching(_sceneDir, _search, _viewCards);
                 _sceneScroll.y = 0f;
                 return;
             }
 
             SceneCatalog.FoldersIn(_sceneDir, _viewFolders);
             SceneCatalog.CardsIn(_sceneDir, _viewCards);
+        }
+
+        private static void ChangeSceneScope(bool? value)
+        {
+            var entries = new List<SceneEntry>();
+            SceneCatalog.Matching(_sceneDir, _search, entries);
+            foreach (var entry in entries) SceneCatalog.SetCheck(entry, value ?? !entry.check);
         }
 
         private static void GoParentSceneDir()

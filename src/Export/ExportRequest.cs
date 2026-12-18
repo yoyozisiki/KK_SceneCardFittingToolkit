@@ -26,6 +26,7 @@ namespace KKPEHeightLock
 
             o.Outfit = Cfg.ExportOutfit.Value;
             o.ClothesParts = (int[])ClothesPartSettings.Values.Clone();
+            if (o.ClothesParts.Length == 9) o.ClothesParts[7] = o.ClothesParts[8];
 
             o.Decensor = Cfg.ExportDecensor.Value;
             o.RemoveSpheres = Cfg.ExportRemoveSpheres.Value;
@@ -43,8 +44,8 @@ namespace KKPEHeightLock
             o.MinCharLight = Cfg.ExportMinCharLight.Value;
             o.ModMapLightMax = Cfg.ExportModMapLightMax.Value;
             o.AuditSkin = Cfg.ExportAuditSkin.Value;
-            o.PmxPath = PathFix.Read(Cfg.PmxPath.Value);
-            o.GlossOutfit = Cfg.ExportGlossOutfit.Value;
+            o.PartColors = Array.ConvertAll(Cfg.PartColors, c => c.Value);
+            o.PartCards = Array.ConvertAll(Cfg.PartCards, c => c.Value);
             o.ShoeLegSkin = Cfg.ExportShoeLegSkin.Value;
             o.WaistAlpha = Mathf.Clamp01(Cfg.ExportWaistAlpha.Value);
             o.H265 = Cfg.ExportH265.Value;
