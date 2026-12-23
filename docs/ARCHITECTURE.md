@@ -15,7 +15,9 @@
 | 单卡处理 | [AutoExport.Card](../src/Export/AutoExport.Card.cs) 调度协程。[CardContext](../src/Export/Pipeline/CardContext.cs) 保存单卡数据并声明阶段顺序。Aborted 跳过剩余阶段，Result 返回片段路径或预览标记。 |
 | 外部插件 | 新增插件反射适配放在 `src/Integrations/<插件>/`，由 [PluginProbe](../src/Integrations/PluginProbe.cs) 检查接口。Timeline 有直接引用。角色保留和身高锁的 Harmony 补丁在 `Compat/`。 |
 
-默认 O / P 切换场景，Ctrl+Y 备份并覆盖保存。导出期间禁用这三项。Esc 暂停或继续，录制中暂停会丢弃当前半成品，恢复后使用独立的 `_r2` 等目录重录。
+默认 O / P 通过 `SceneNavigation.Adjacent` 在当前卡所在文件夹内循环，只加载原卡。尚未载入场景时，P 从播放器所选目录的第一张开始，O 从最后一张开始。面板的 ◀ / ▶ 和随机仍包含子目录。
+
+`SceneSaver` 在 Studio 加载入口记录完整路径和快捷键来源。该标记覆盖异步加载及身高锁的后续帧，普通加载或清空场景时重置。Ctrl+Y 单独备份并覆盖保存。导出期间禁用这三项快捷键。Esc 暂停或继续，录制中暂停会丢弃当前半成品，恢复后使用独立的 `_r2` 等目录重录。
 
 ## 单卡时序
 

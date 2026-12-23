@@ -16,5 +16,7 @@
     <Compile Include="../../src/Export/RecordingTiming.cs" />
     <Compile Include="../../src/Export/ResumeManifest.cs" />
     <Compile Include="../../src/Core/FileProbe.cs" />
+    <Compile Include="../../src/Core/NaturalSort.cs" />
+    <Compile Include="../../src/Game/SceneNavigation.cs" />
   </ItemGroup>
 </Project>

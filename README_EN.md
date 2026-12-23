@@ -32,7 +32,7 @@ The export window has tabs for scenes, characters, global skin, export settings 
 
 ## 3.Keyboard Shortcuts
 
-1. O and P to switch between the previous and next scene cards
+1. O loads the previous card and P loads the next in natural filename order. Both wrap within the current folder and skip reloading a lone card. These shortcuts skip automatic character replacement, cleanup and height locking, and never save the scene.
 2. Ctrl+Y to back up and overwrite the current scene card
 3. Esc to pause or resume export
 4. Ctrl+Left Click to select all scene cards and character card folders

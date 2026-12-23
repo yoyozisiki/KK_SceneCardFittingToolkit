@@ -13,6 +13,15 @@ namespace KKPEHeightLock
         /// <summary>最近一次加载（或被游戏加载）的场景卡全路径。</summary>
         public static string CurrentPath { get; private set; }
 
+        // 与当前场景绑定，不能在异步加载入口返回时就恢复自动处理。
+        internal static bool IsShortcutScene { get; private set; }
+
+        internal static void ClearCurrent()
+        {
+            CurrentPath = null;
+            IsShortcutScene = false;
+        }
+
         /// <summary>在这个时间点之前，拦掉游戏自带的存档（它把 Ctrl+S 也绑成了存场景）。</summary>
         internal static float SuppressGameSaveUntil;
 
@@ -22,7 +31,8 @@ namespace KKPEHeightLock
             try
             {
                 if (!File.Exists(path)) return;
-                CurrentPath = path;
+                CurrentPath = Path.GetFullPath(path);
+                IsShortcutScene = ScenePlayerModule.StartingShortcut;
             }
             catch (Exception) { }
         }

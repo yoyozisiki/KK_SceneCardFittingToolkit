@@ -103,7 +103,7 @@ namespace KKPEHeightLock
 
         private static void Prefix(BonesEditor __instance)
         {
-            if (_disabled) return;
+            if (_disabled || SceneSaver.IsShortcutScene) return;
             try
             {
                 if (!Cfg.Enabled.Value) return;

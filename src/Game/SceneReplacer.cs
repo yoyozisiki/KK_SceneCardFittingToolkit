@@ -40,7 +40,8 @@ namespace KKPEHeightLock
             _scheduled = false;
             var chars = _pendingCharacters;
             _pendingCharacters = null;
-            ReplaceCharacters(chars);
+            // 这 30 帧内可能已用 O/P 切到另一张卡。
+            if (!SceneSaver.IsShortcutScene) ReplaceCharacters(chars);
         }
 
         public static void ReplaceAllCharacters()

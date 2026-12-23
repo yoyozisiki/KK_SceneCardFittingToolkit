@@ -119,9 +119,9 @@ namespace KKPEHeightLock
             // 导出中一律不响应，否则会把流水线的场景换掉。
             if (!AutoExport.Running)
             {
-                if (Cfg.PrevSceneKey.Value.IsDown()) ScenePlayerModule.LoadPrevScene();
-                if (Cfg.NextSceneKey.Value.IsDown()) ScenePlayerModule.LoadNextScene();
-                if (Cfg.OverwriteSceneKey.Value.IsDown()) SceneSaver.OverwriteCurrent(this);
+                if (Cfg.PrevSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: false);
+                else if (Cfg.NextSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: true);
+                else if (Cfg.OverwriteSceneKey.Value.IsDown()) SceneSaver.OverwriteCurrent(this);
             }
 
         }
@@ -133,7 +133,7 @@ namespace KKPEHeightLock
             // 加载场景期间把时间轴按住：它一开播就暂停，最多走一两帧
             AutoExport.TickTimelineHold();
             // 身高锁：动画写完骨骼之后、VideoExport 截帧之前压回去
-            AutoExport.BodySnap.TickHeight();
+            if (!SceneSaver.IsShortcutScene) AutoExport.BodySnap.TickHeight();
             // 外部监控脚本的命令通道（状态文件 / stop_after_card / 快照续导）
             AutoExport.TickExternal();
         }
@@ -149,17 +149,18 @@ namespace KKPEHeightLock
 
         private void OnSceneLoad(object sender, SceneLoadEventArgs args)
         {
-            if (!Cfg.Enabled.Value) return;
-            if (args.Operation != SceneOperationKind.Load) return;
+            if (args.Operation == SceneOperationKind.Clear) SceneSaver.ClearCurrent();
+            if (args.Operation == SceneOperationKind.Import) return;
+
+            // 面板下次显示时再刷新全库，O/P 只读同目录，跳过所有自动修改。
+            ScenePlayerModule.InvalidateSceneList();
+            if (args.Operation != SceneOperationKind.Load || SceneSaver.IsShortcutScene || !Cfg.Enabled.Value) return;
 
             // 场景工具:去无用球体 / 去码(独立开关,与角色替换互不影响)
             if (Cfg.AutoRemoveSpheres.Value)
                 SceneTools.RemoveUselessSpheres();
             if (Cfg.AutoDecensor.Value)
                 SceneTools.DecensorScene();
-
-            // 刷新场景播放器列表(更新当前场景索引)
-            ScenePlayerModule.RefreshSceneList();
 
             if (AutoExport.Running || !Cfg.AutoReplaceOnLoad.Value) return;
 

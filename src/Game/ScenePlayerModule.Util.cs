@@ -18,8 +18,8 @@ namespace KKPEHeightLock
         {
             EnsureScenes();
             if (_sceneFiles.Count == 0) return L10n.T("(无场景)");
-            int idx = _sceneIndex < 0 ? 0 : _sceneIndex;
-            return $"{(idx + 1)}/{_sceneFiles.Count} {System.IO.Path.GetFileNameWithoutExtension(_sceneFiles[idx])}";
+            if (_sceneIndex < 0) return $"–/{_sceneFiles.Count}";
+            return $"{(_sceneIndex + 1)}/{_sceneFiles.Count} {System.IO.Path.GetFileNameWithoutExtension(_sceneFiles[_sceneIndex])}";
         }
 
         /// <summary>FSS 显示名。</summary>

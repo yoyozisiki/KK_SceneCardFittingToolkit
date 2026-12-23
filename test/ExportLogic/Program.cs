@@ -15,8 +15,46 @@ namespace KKPEHeightLock
             if (!valid) throw new Exception(message);
         }
 
+        static void CheckSceneNavigation()
+        {
+            string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "scene-test-" + Guid.NewGuid())).FullName;
+            try
+            {
+                string a = Directory.CreateDirectory(Path.Combine(root, "A")).FullName;
+                string b = Directory.CreateDirectory(Path.Combine(root, "B")).FullName;
+                string sub = Directory.CreateDirectory(Path.Combine(a, "sub")).FullName;
+                string first = Path.Combine(a, "1.png"), second = Path.Combine(a, "2.PNG"), last = Path.Combine(a, "10.png");
+                string only = Path.Combine(b, "2.png");
+                foreach (string path in new[] { first, second, last, only, Path.Combine(sub, "3.png"), second + ".bak" })
+                    File.WriteAllText(path, "test");
+
+                Check(SceneNavigation.Adjacent(null, root, true) == null, "empty root must not recurse");
+                Check(SceneNavigation.Adjacent(null, a, true) == first, "first P");
+                Check(SceneNavigation.Adjacent(null, a, false) == last, "first O");
+                Check(SceneNavigation.Adjacent(first, b, false) == last, "O wrap in A");
+                Check(SceneNavigation.Adjacent(last, b, true) == first, "P wrap in A");
+                Check(SceneNavigation.Adjacent(Path.Combine(sub, "..", "2.png"), b, true) == last, "natural order in A");
+                Check(SceneNavigation.Adjacent(last, b, false) == second, "ignore nested scene and backup");
+                Check(SceneNavigation.Adjacent(only, a, true) == null, "single card in B");
+                Check(SceneNavigation.Adjacent(Path.Combine(root, "missing", "2.png"), a, false) == null, "missing folder");
+                File.Delete(second);
+                Check(SceneNavigation.Adjacent(second, b, true) == last, "P after external deletion");
+                Check(SceneNavigation.Adjacent(second, b, false) == first, "O after external deletion");
+                Check(!File.Exists(second), "deleted card recreated");
+                Check(SceneNavigation.Adjacent(Path.Combine(a, "0.png"), b, false) == last, "O after deleting first");
+                Check(SceneNavigation.Adjacent(Path.Combine(a, "11.png"), b, true) == first, "P after deleting last");
+                File.Delete(last);
+                Check(SceneNavigation.Adjacent(second, b, true) == first, "one remaining card");
+                File.Delete(first);
+                Check(SceneNavigation.Adjacent(second, b, true) == null, "only subfolder and backup remain");
+                Console.WriteLine("Scene navigation checks passed");
+            }
+            finally { Directory.Delete(root, true); }
+        }
+
         static void Main(string[] args)
         {
+            CheckSceneNavigation();
             var cards = Enumerable.Range(1, 20).Select(i => i.ToString()).ToList();
             foreach (int count in new[] { 1, 19, 20, 77, 100, 501 })
             {

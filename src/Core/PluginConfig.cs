@@ -150,9 +150,9 @@ namespace KKPEHeightLock
             RetainHeightOnRandom = config.Bind("ScenePlayer", "RetainHeightOnRandom", true,
                 "随机替换角色时保留原身高(防穿模)。");
             PrevSceneKey = config.Bind("ScenePlayer", "PrevSceneKey", new KeyboardShortcut(KeyCode.O),
-                "上一张场景卡（预览时左右切卡用）。");
+                "仅加载当前场景卡同文件夹内的上一张，跳过自动处理。");
             NextSceneKey = config.Bind("ScenePlayer", "NextSceneKey", new KeyboardShortcut(KeyCode.P),
-                "下一张场景卡（预览时左右切卡用）。");
+                "仅加载当前场景卡同文件夹内的下一张，跳过自动处理。");
             OverwriteSceneKey = config.Bind("ScenePlayer", "OverwriteSceneKey",
                 new KeyboardShortcut(KeyCode.Y, KeyCode.LeftControl),
                 "覆盖保存当前场景卡：写回加载时那张 .png（场景数据、镜头、缩略图一起更新），"

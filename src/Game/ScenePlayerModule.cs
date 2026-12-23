@@ -1,12 +1,7 @@
 using System;
-using System.Reflection;
-using BepInEx;
-using BepInEx.Configuration;
-using BepInEx.Logging;
-using HarmonyLib;
-using HSPE.AMModules;
+using System.Collections;
+using System.IO;
 using KKAPI.Studio.SaveLoad;
-using UnityEngine;
 
 namespace KKPEHeightLock
 {
@@ -27,8 +22,7 @@ namespace KKPEHeightLock
 
         private static string _sceneSubdir = ""; // 当前场景子目录(相对 SceneDir)
 
-        /// <summary>当前场景目录:固定为配置 SceneDir(+子目录),保证 ◀▶ 能在全库场景间推进;
-        /// 不跟随当前加载场景目录(否则子目录场景只有 1 张,无法推进)。</summary>
+        /// <summary>面板的浏览范围。快捷键仅在尚未加载场景时使用这个目录。</summary>
         private static string CurrentSceneDir()
         {
             string baseDir = ResolvePath(Cfg.SceneDir.Value);
@@ -42,41 +36,30 @@ namespace KKPEHeightLock
             return string.IsNullOrEmpty(_sceneSubdir) ? L10n.T("根目录") : _sceneSubdir;
         }
 
-        /// <summary>扫描场景目录（自然排序，递归含子目录）。</summary>
+        internal static void InvalidateSceneList()
+        {
+            _scenesLoaded = false;
+            _sceneIndex = -1;
+        }
+
+        /// <summary>面板的浏览和随机加载仍包含子目录。</summary>
         public static void RefreshSceneList()
         {
             try
             {
                 _sceneFiles.Clear();
-                // 保留当前索引（不重置 -1），否则 ◀▶ 每次刷新后都回到头尾
+                _sceneIndex = -1;
                 string dir = CurrentSceneDir();
-                if (!System.IO.Directory.Exists(dir)) return;
+                if (!Directory.Exists(dir)) return;
 
                 // 递归扫描，用户场景常分散在分类子目录里
-                foreach (var f in System.IO.Directory.GetFiles(dir, "*.png", System.IO.SearchOption.AllDirectories))
-                    _sceneFiles.Add(f);
-                SortNatural(_sceneFiles);
+                _sceneFiles.AddRange(Directory.GetFiles(Path.GetFullPath(dir), "*.png", SearchOption.AllDirectories));
+                SceneNavigation.SortNatural(_sceneFiles);
                 _scenesLoaded = true;
 
-                // 定位当前加载的场景（按文件名）。游戏没暴露「当前卡路径」，
-                // Studio.savePath 是场景目录不是文件，拿它匹配永远匹配不上。
-                if (!string.IsNullOrEmpty(SceneSaver.CurrentPath))
-                {
-                    string cur = System.IO.Path.GetFileNameWithoutExtension(SceneSaver.CurrentPath);
-                    if (!string.IsNullOrEmpty(cur))
-                    {
-                        for (int i = 0; i < _sceneFiles.Count; i++)
-                        {
-                            if (System.IO.Path.GetFileNameWithoutExtension(_sceneFiles[i]) == cur)
-                            {
-                                _sceneIndex = i;
-                                break;
-                            }
-                        }
-                    }
-                }
-                if (_sceneFiles.Count > 0)
-                    _sceneIndex = Mathf.Clamp(_sceneIndex, 0, _sceneFiles.Count - 1);
+                // 不同目录可以有同名卡。当前卡不在面板范围时，不选中其他文件。
+                _sceneIndex = _sceneFiles.FindIndex(f =>
+                    string.Equals(f, SceneSaver.CurrentPath, StringComparison.OrdinalIgnoreCase));
                 KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: found {_sceneFiles.Count} scenes in {dir}");
             }
             catch (Exception e)
@@ -85,36 +68,53 @@ namespace KKPEHeightLock
             }
         }
 
-        /// <summary>自然排序(数字感知,同 sceneplayer.py 的 fns 排序)。</summary>
-        private static void SortNatural(System.Collections.Generic.List<string> files)
+        internal static void LoadAdjacentShortcut(bool next)
         {
-            files.Sort(delegate(string a, string b)
+            if (StudioSaveLoadApi.LoadInProgress || StudioSaveLoadApi.ImportInProgress) return;
+            try
             {
-                return NaturalSort.Compare(System.IO.Path.GetFileName(a), System.IO.Path.GetFileName(b));
-            });
+                string current = SceneSaver.CurrentPath;
+                string path = SceneNavigation.Adjacent(current, current == null ? CurrentSceneDir() : null, next);
+                if (path != null) LoadScene(path, true);
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("ScenePlayer.LoadAdjacentShortcut error: " + e);
+            }
         }
+
+        // 加载入口的 Harmony Prefix 同步读取来源。场景本身的标记由 SceneSaver 保留到下次加载。
+        internal static bool StartingShortcut { get; private set; }
 
         /// <summary>加载场景文件。</summary>
         public static void LoadScene(string path)
         {
+            LoadScene(path, false);
+        }
+
+        private static void LoadScene(string path, bool shortcut)
+        {
             try
             {
-                if (string.IsNullOrEmpty(path) || !System.IO.File.Exists(path)) return;
-                KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
-                // 记录覆盖保存的目标路径
-                SceneSaver.NoteLoaded(path);
-
-                // 用 Studio 原生加载协程：JetPack 等插件的 VR 恢复 patch 挂在这条协程上，
-                // 直接用 studio.LoadScene 会跳过，导致加载后镜头锁死、VR 手消失
+                if (!File.Exists(path)) return;
                 var studio = Singleton<Studio.Studio>.Instance;
                 if (studio == null) return;
-                var coroutine = studio.LoadSceneCoroutine(path);
-                if (coroutine != null)
+                KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
+                IEnumerator coroutine;
+                StartingShortcut = shortcut;
+                try
                 {
-                    KKPEHeightLockPlugin.Instance.StartCoroutine(coroutine);
-                    return;
+                    SceneSaver.NoteLoaded(path);
+                    // 走 Studio 原生协程，保留 JetPack 等插件的 VR 恢复补丁。
+                    coroutine = studio.LoadSceneCoroutine(path);
+                    if (coroutine == null)
+                    {
+                        studio.LoadScene(path);
+                        return;
+                    }
                 }
-                studio.LoadScene(path);
+                finally { StartingShortcut = false; }
+                KKPEHeightLockPlugin.Instance.StartCoroutine(coroutine);
             }
             catch (Exception e)
             {
@@ -127,7 +127,7 @@ namespace KKPEHeightLock
         {
             EnsureScenes();
             if (_sceneFiles.Count == 0) return;
-            _sceneIndex = (_sceneIndex - 1 + _sceneFiles.Count) % _sceneFiles.Count;
+            _sceneIndex = _sceneIndex <= 0 ? _sceneFiles.Count - 1 : _sceneIndex - 1;
             LoadScene(_sceneFiles[_sceneIndex]);
         }
 

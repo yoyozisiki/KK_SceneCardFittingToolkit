@@ -79,6 +79,7 @@ namespace KKPEHeightLock
         {
             try
             {
+                if (SceneSaver.IsShortcutScene && StudioSaveLoadApi.LoadInProgress) return;
                 if (!Cfg.Enabled.Value) return;
                 var mode = Cfg.LockMode.Value;
 
@@ -172,6 +173,7 @@ namespace KKPEHeightLock
         {
             try
             {
+                if (SceneSaver.IsShortcutScene && StudioSaveLoadApi.LoadInProgress) return;
                 if (!Cfg.Enabled.Value) return;
                 var mode = Cfg.LockMode.Value;
 
