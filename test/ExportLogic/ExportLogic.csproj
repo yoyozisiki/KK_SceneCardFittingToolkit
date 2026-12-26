@@ -18,5 +18,6 @@
     <Compile Include="../../src/Core/FileProbe.cs" />
     <Compile Include="../../src/Core/NaturalSort.cs" />
     <Compile Include="../../src/Game/SceneNavigation.cs" />
+    <Compile Include="../../src/Integrations/BetterPenetration/UncensorGuid.cs" />
   </ItemGroup>
 </Project>

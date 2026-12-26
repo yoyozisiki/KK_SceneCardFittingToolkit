@@ -16,7 +16,7 @@ namespace KKPEHeightLock
     public static class SkinMaterialCache
     {
         private const string Magic = "KKSKIN01";
-        private const int Version = 13;    // 缓存格式/取材质规则变了就 +1，旧文件自动重建
+        private const int Version = 14;    // 缓存格式/取材质规则变了就 +1，旧文件自动重建
 
         private static List<MatSnap> _cache;
         private static string _cacheKey;
@@ -154,7 +154,7 @@ namespace KKPEHeightLock
                 {
                     var r = rs[i];
                     if (r == null) continue;
-                    var ms = r.materials;
+                    var ms = r.sharedMaterials;
                     if (ms == null) continue;
                     for (int m = 0; m < ms.Length; m++)
                     {
@@ -198,7 +198,8 @@ namespace KKPEHeightLock
                         var s = snaps[i];
                         w.Write(s.name ?? "");
                         w.Write(s.shader ?? "");
-                        w.Write(s.renderQueue);
+                        w.Write(s.renderQueue.HasValue);
+                        if (s.renderQueue.HasValue) w.Write(s.renderQueue.Value);
 
                         w.Write(s.floats.Count);
                         for (int k = 0; k < s.floats.Count; k++)
@@ -259,7 +260,7 @@ namespace KKPEHeightLock
                         var s = new MatSnap();
                         s.name = r.ReadString();
                         s.shader = r.ReadString();
-                        s.renderQueue = r.ReadInt32();
+                        if (r.ReadBoolean()) s.renderQueue = r.ReadInt32();
 
                         int fc = r.ReadInt32();
                         for (int k = 0; k < fc; k++)
@@ -299,8 +300,7 @@ namespace KKPEHeightLock
         }
 
         /// <summary>
-        /// 把缓存的皮肤材质应用到场景里所有 female。reapply=true 时跳过重建材质那几步，
-        /// 只重写数值（用于隔帧补最后一笔，压过 ME 持久化材质的重建）。
+        /// 首次应用和隔帧补写都只修改现有材质。保留 reapply 参数兼容已有调用。
         /// </summary>
         public static void ApplyToAll(string cardPath, bool reapply = false)
         {
@@ -328,28 +328,15 @@ namespace KKPEHeightLock
                 if (oc == null || oc.sex != 1 || oc.charInfo == null) continue;
                 try
                 {
-                    if (!reapply)
-                    {
-                        var body = AutoExport.BodySnap.Capture(oc);
-                        // 保留头部，避免 Timeline 表情轨丢失 FaceBlendShape 引用。
-                        oc.charInfo.ReloadNoAsync(true, true, true, false);
-                        if (body != null) AutoExport.BodySnap.RestoreAll(oc, body);
-
-                        var cc = oc.charInfo as ChaControl ?? oc.charInfo.GetComponent<ChaControl>();
-                        if (cc != null)
-                        {
-                            cc.SetBodyBaseMaterial();
-                            cc.SetFaceBaseMaterial();
-                        }
-                    }
-
+                    // 与 ME 的角色材质路径一致。读取 Renderer.materials 会克隆身体材质，
+                    // 导致游戏通过 customMatBody 更新的服装遮罩无法传递到渲染器。
                     var go = oc.charInfo.gameObject;
                     var rs = oc.charInfo.GetComponentsInChildren<Renderer>(true);
                     for (int i = 0; i < rs.Length; i++)
                     {
                         var r = rs[i];
                         if (r == null) continue;
-                        var ms = r.materials;
+                        var ms = r.sharedMaterials;
                         if (ms == null) continue;
                         for (int m = 0; m < ms.Length; m++)
                         {

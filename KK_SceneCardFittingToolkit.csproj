@@ -98,6 +98,10 @@
       <HintPath>$(CoreDir)\0Harmony.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="KKS_ExtensibleSaveFormat">
+      <HintPath>$(PluginDir)\KKS_BepisPlugins\KKS_ExtensibleSaveFormat.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="KKSAPI">
       <HintPath>$(PluginDir)\KKSAPI.dll</HintPath>
       <Private>false</Private>

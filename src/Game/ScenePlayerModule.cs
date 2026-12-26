@@ -68,19 +68,145 @@ namespace KKPEHeightLock
             }
         }
 
-        internal static void LoadAdjacentShortcut(bool next)
+        // 输入只提交指令。由 Update 串行启动加载，避免在事件回调中重入 Studio。
+        private static readonly System.Collections.Generic.Queue<bool> Directions =
+            new System.Collections.Generic.Queue<bool>();
+        private static string _panelPath;
+        private static bool _resumeTimeline;
+        private static bool _waitingStudio;
+        private static System.Xml.XmlNode _pendingTracks;
+        private static int _deadline;
+        private static int _fallbackUntil;
+        private static bool _tracksObserved;
+
+        internal static bool Switching => _waitingStudio || _pendingTracks != null ||
+            UnityEngine.Time.frameCount < _fallbackUntil || StudioSaveLoadApi.LoadInProgress ||
+            StudioSaveLoadApi.ImportInProgress;
+
+        internal static void CancelQueuedLoads()
         {
-            if (StudioSaveLoadApi.LoadInProgress || StudioSaveLoadApi.ImportInProgress) return;
+            Directions.Clear();
+            _panelPath = null;
+        }
+
+        internal static void ResetShortcuts()
+        {
+            CancelQueuedLoads();
+            _resumeTimeline = false;
+            _waitingStudio = false;
+            _pendingTracks = null;
+            _tracksObserved = false;
+            _fallbackUntil = 0;
+            _deadline = 0;
+        }
+
+        // Timeline 延迟处理同一个 XML 节点。只认当前节点，忽略旧场景或导入的回调。
+        internal static class TrackEvents
+        {
+            [HarmonyLib.HarmonyPrefix]
+            [HarmonyLib.HarmonyPatch(typeof(Timeline.Timeline), "SceneLoad", new[] { typeof(string), typeof(System.Xml.XmlNode) })]
+            private static void Scheduled(string __0, System.Xml.XmlNode __1)
+            {
+                if (string.IsNullOrEmpty(__0)) return;
+                _pendingTracks = __1;
+                _tracksObserved = true;
+                _fallbackUntil = 0;
+                _deadline = UnityEngine.Time.frameCount + 120;
+            }
+
+            [HarmonyLib.HarmonyPostfix]
+            [HarmonyLib.HarmonyPatch(typeof(Timeline.Timeline), "SceneLoad", new[] { typeof(System.Xml.XmlNode),
+                typeof(System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<int, Studio.ObjectCtrlInfo>>) })]
+            private static void Ready(System.Xml.XmlNode __0)
+            {
+                if (ReferenceEquals(__0, _pendingTracks)) _pendingTracks = null;
+            }
+        }
+
+        internal static void StudioLoaded()
+        {
+            _waitingStudio = false;
+            // 兼容没有提供上述两个方法的 Timeline 版本。
+            if (_pendingTracks == null && !_tracksObserved)
+            {
+                _fallbackUntil = UnityEngine.Time.frameCount + 22;
+            }
+            _tracksObserved = false;
+        }
+
+        internal static void TickShortcuts()
+        {
+            if (AutoExport.Running || StudioSaveLoadApi.ImportInProgress)
+            {
+                ResetShortcuts();
+                return;
+            }
+            if (StudioSaveLoadApi.LoadInProgress) return;
+            if (_waitingStudio || _pendingTracks != null)
+            {
+                if (UnityEngine.Time.frameCount < _deadline) return;
+                KKPEHeightLockPlugin.Log.LogWarning("场景或时间轴未确认加载完成，已取消待执行切卡");
+                ResetShortcuts();
+                return;
+            }
+            if (UnityEngine.Time.frameCount < _fallbackUntil || SceneSaver.Saving) return;
+            _deadline = 0;
+            if (_resumeTimeline)
+            {
+                _resumeTimeline = false;
+                if (!TimelinePlaying) TimelinePlay();
+            }
+            if (_panelPath == null && Directions.Count == 0) return;
             try
             {
-                string current = SceneSaver.CurrentPath;
-                string path = SceneNavigation.Adjacent(current, current == null ? CurrentSceneDir() : null, next);
-                if (path != null) LoadScene(path, SceneLoadOrigin.Shortcut);
+                string path = _panelPath;
+                var origin = SceneLoadOrigin.Panel;
+                if (path == null)
+                {
+                    origin = SceneLoadOrigin.Shortcut;
+                    string current = SceneSaver.CurrentPath;
+                    path = SceneNavigation.Adjacent(current, current == null ? CurrentSceneDir() : null, Directions.Dequeue());
+                }
+                _panelPath = null;
+                if (path == null) return;
+                if (!File.Exists(path)) throw new FileNotFoundException("找不到场景卡", path);
+                if (TimelinePlaying)
+                {
+                    _resumeTimeline = KeepPlayback();
+                    TimelinePause();
+                }
+                _waitingStudio = true;
+                _fallbackUntil = 0;
+                _deadline = UnityEngine.Time.frameCount + 120;
+                KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
+                IEnumerator coroutine = BeginLoad(path, origin);
+                if (coroutine != null) KKPEHeightLockPlugin.Instance.StartCoroutine(coroutine);
             }
             catch (Exception e)
             {
-                KKPEHeightLockPlugin.Log.LogWarning("ScenePlayer.LoadAdjacentShortcut error: " + e);
+                bool resume = _resumeTimeline;
+                ResetShortcuts();
+                if (resume && !TimelinePlaying) TimelinePlay();
+                KKPEHeightLockPlugin.Log.LogWarning("ScenePlayer.LoadScene error: " + e);
             }
+        }
+
+        private static bool KeepPlayback()
+        {
+            // Timeline 的 Yes / No 自行处理播放；Ignore 沿用切卡前的状态。
+            try
+            {
+                var config = HarmonyLib.AccessTools.Property(typeof(Timeline.Timeline), "ConfigAutoplay")
+                    ?.GetValue(null, null) as BepInEx.Configuration.ConfigEntryBase;
+                return config == null || string.Equals(config.BoxedValue.ToString(), "Ignore", StringComparison.Ordinal);
+            }
+            catch (Exception) { return true; }
+        }
+
+        internal static void LoadAdjacentShortcut(bool next)
+        {
+            if (AutoExport.Running || StudioSaveLoadApi.ImportInProgress) return;
+            Directions.Enqueue(next);
         }
 
         // 加载入口的 Harmony Prefix 同步读取来源。场景本身的标记由 SceneSaver 保留到下次加载。
@@ -111,21 +237,9 @@ namespace KKPEHeightLock
         /// <summary>面板读卡后可执行面板指定的自动操作。</summary>
         public static void LoadScene(string path)
         {
-            LoadScene(path, SceneLoadOrigin.Panel);
-        }
-
-        private static void LoadScene(string path, SceneLoadOrigin origin)
-        {
-            try
-            {
-                KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
-                IEnumerator coroutine = BeginLoad(path, origin);
-                if (coroutine != null) KKPEHeightLockPlugin.Instance.StartCoroutine(coroutine);
-            }
-            catch (Exception e)
-            {
-                KKPEHeightLockPlugin.Log.LogWarning("ScenePlayer.LoadScene error: " + e);
-            }
+            if (AutoExport.Running || StudioSaveLoadApi.ImportInProgress) return;
+            CancelQueuedLoads();
+            _panelPath = path;
         }
 
         /// <summary>加载上一场景。</summary>

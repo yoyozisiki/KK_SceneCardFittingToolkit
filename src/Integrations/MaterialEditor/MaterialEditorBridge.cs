@@ -20,7 +20,7 @@ namespace KKPEHeightLock
     {
         public string name;
         public string shader;
-        public int renderQueue;
+        public int? renderQueue;
         public List<KeyValuePair<string, float>> floats = new List<KeyValuePair<string, float>>();
         public List<KeyValuePair<string, Color>> colors = new List<KeyValuePair<string, Color>>();
         public List<TexSnap> textures = new List<TexSnap>();
@@ -260,8 +260,8 @@ namespace KKPEHeightLock
                 if (!string.IsNullOrEmpty(s.shader))
                     _setShader.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.shader, go, true });
 
-                if (_setQueue != null)
-                    try { _setQueue.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.renderQueue, go, true }); }
+                if (_setQueue != null && s.renderQueue.HasValue)
+                    try { _setQueue.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.renderQueue.Value, go, true }); }
                     catch (Exception) { }
 
                 for (int i = 0; i < s.floats.Count; i++)

@@ -20,12 +20,16 @@ namespace KKPEHeightLock
 
         internal static void ClearCurrent()
         {
+            ScenePlayerModule.ResetShortcuts();
+            _revision++;
             CurrentPath = null;
             Origin = SceneLoadOrigin.Studio;
         }
 
         /// <summary>在这个时间点之前，拦掉游戏自带的存档（它把 Ctrl+S 也绑成了存场景）。</summary>
         internal static float SuppressGameSaveUntil;
+        internal static bool Saving { get; private set; }
+        private static int _revision;
 
         internal static void NoteLoaded(string path)
         {
@@ -33,8 +37,11 @@ namespace KKPEHeightLock
             try
             {
                 if (!File.Exists(path)) return;
+                _revision++;
                 CurrentPath = Path.GetFullPath(path);
                 Origin = ScenePlayerModule.StartingLoad;
+                if (Origin == SceneLoadOrigin.Studio || Origin == SceneLoadOrigin.Pipeline) ScenePlayerModule.ResetShortcuts();
+                SceneUncensorFix.Begin(CurrentPath, Origin);
             }
             catch (Exception) { }
         }
@@ -55,7 +62,13 @@ namespace KKPEHeightLock
                 // 按键当帧就把游戏的存档压住：游戏的 Update 可能比我们早跑，
                 // 只在自己存完之后再设标记已经晚了
                 SuppressGameSaveUntil = Time.realtimeSinceStartup + 0.6f;
-                host.StartCoroutine(OverwriteCo(path, backup));
+                if (Saving || ScenePlayerModule.Switching)
+                {
+                    KKPEHeightLockPlugin.Log.LogWarning("场景切换或保存中，跳过覆盖保存");
+                    return;
+                }
+                ScenePlayerModule.CancelQueuedLoads();
+                host.StartCoroutine(OverwriteCo(path, backup, _revision));
             }
             catch (Exception e)
             {
@@ -63,7 +76,20 @@ namespace KKPEHeightLock
             }
         }
 
-        private static IEnumerator OverwriteCo(string path, bool backup)
+        private static IEnumerator OverwriteCo(string path, bool backup, int revision)
+        {
+            Saving = true;
+            try
+            {
+                var steps = SaveSteps(path, backup);
+                // 外部读卡即使重载同一路径也要让旧保存任务失效。
+                while (revision == _revision && !ScenePlayerModule.Switching && steps.MoveNext())
+                    yield return steps.Current;
+            }
+            finally { Saving = false; }
+        }
+
+        private static IEnumerator SaveSteps(string path, bool backup)
         {
             // 缩略图取的是当前渲染画面：必须等这一帧画完再存，否则成品卡面是黑的/上一帧
             yield return new WaitForEndOfFrame();

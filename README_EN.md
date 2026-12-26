@@ -8,7 +8,9 @@ The sole entry point for creating scene card sets, integrating the functionality
 
 ## 1.Automatically select multiple scene cards for import and replace female character cards
 
-1. Global female skin settings: Replaces the body and face skin materials of character cards from a specified path; does not include body textures
+The toolkit corrects unambiguous uncensor GUID casing in memory when loading scenes. A male character with BP target constraints and no explicit selection uses BP SoS if installed. Native Studio loads are unaffected.
+
+1. Global skin applies the template’s Material Editor edits to the existing body and face materials, including edited textures.
 2. Removes mosaic, guide spheres, guide shadows, and static text overlays from scene cards
 3. Selects the primary character card and secondary preset character card; if a scene card displays multiple female characters, the primary character card takes precedence for replacement; if not specified, the secondary preset character card is selected
 4. Replace character cards hidden and then displayed in the timeline with the same card
@@ -31,7 +33,7 @@ The export window has tabs for scenes, characters, global skin, export settings 
 
 ## 3.Keyboard Shortcuts
 
-1. O loads the previous card and P loads the next in natural filename order. Both wrap within the current folder and skip reloading a lone card. These shortcuts skip automatic character replacement, cleanup and height locking, and never save the scene.
+1. O loads the previous card and P loads the next in natural filename order. Both wrap within the current folder and skip reloading a lone card. Repeated presses run in order. Outside export, Esc clears pending switches and lets the current load finish. Selecting a card manually supersedes queued switches. These shortcuts skip automatic character replacement, cleanup and height locking, and never save the scene.
 2. Ctrl+Y to back up and overwrite the current scene card
 3. Esc to pause or resume export
 4. Ctrl+Left Click to select all scene cards and character card folders

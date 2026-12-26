@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.5.1";
+        public const string Version = "3.5.2";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -64,7 +64,9 @@ namespace KKPEHeightLock
             TryPatch(harmony, typeof(HeightLockPatches), "身高锁");
             TryPatch(harmony, typeof(BodyPreservePatches), "换人保留体型");
             TryPatch(harmony, typeof(ScenePathPatches), "场景卡路径记录");
+            TryPatch(harmony, typeof(SceneUncensorFix), "场景解码器");
             TryPatch(harmony, typeof(FemaleListFilter), "工作室女卡列表");
+            TryPatch(harmony, typeof(ScenePlayerModule.TrackEvents), "时间轴加载通知");
             GameSaveSuppress.Install(harmony);
         }
 
@@ -119,11 +121,12 @@ namespace KKPEHeightLock
             // 导出中一律不响应，否则会把流水线的场景换掉。
             if (!AutoExport.Running)
             {
-                if (Cfg.PrevSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: false);
+                if (Input.GetKeyDown(KeyCode.Escape)) ScenePlayerModule.CancelQueuedLoads();
+                else if (Cfg.PrevSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: false);
                 else if (Cfg.NextSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: true);
                 else if (Cfg.OverwriteSceneKey.Value.IsDown()) SceneSaver.OverwriteCurrent(this);
             }
-
+            ScenePlayerModule.TickShortcuts();
         }
 
         private void LateUpdate()
@@ -151,7 +154,9 @@ namespace KKPEHeightLock
         private void OnSceneLoad(object sender, SceneLoadEventArgs args)
         {
             if (args.Operation == SceneOperationKind.Clear) SceneSaver.ClearCurrent();
-            if (args.Operation == SceneOperationKind.Import) return;
+            if (args.Operation == SceneOperationKind.Import) { ScenePlayerModule.ResetShortcuts(); return; }
+            if (args.Operation == SceneOperationKind.Load)
+                ScenePlayerModule.StudioLoaded();
 
             HeightLockPatches.OnSceneLoaded();
             AutoExport.BodySnap.ClearLocks();

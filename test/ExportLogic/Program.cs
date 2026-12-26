@@ -15,6 +15,21 @@ namespace KKPEHeightLock
             if (!valid) throw new Exception(message);
         }
 
+        static void CheckUncensorGuid()
+        {
+            var ids = new Dictionary<string, int> { { "BP.profundis", 1 }, { "BP_SoS", 2 } };
+            Check(UncensorGuid.Correction(ids, "BodyGUID", "bp.profundis", false) == "BP.profundis", "body case");
+            Check(UncensorGuid.Correction(ids, "PenisGUID", "bp_sos", false) == "BP_SoS", "male case");
+            Check(UncensorGuid.Correction(ids, "PenisGUID", null, true) == "BP_SoS", "BP default");
+            Check(UncensorGuid.Correction(ids, "PenisGUID", null, false) == null, "no BP target");
+            Check(UncensorGuid.Correction(ids, "BallsGUID", null, true) == null, "no balls default");
+            Check(UncensorGuid.Correction(ids, "PenisGUID", "Other", true) == null, "explicit missing model");
+            ids.Add("BP.PROFUNDIS", 3);
+            Check(UncensorGuid.Correction(ids, "BodyGUID", "bp.profundis", false) == null, "ambiguous case");
+            ids.Clear();
+            Check(UncensorGuid.Correction(ids, "PenisGUID", "", true) == null, "BP SoS unavailable");
+        }
+
         static void CheckSceneNavigation()
         {
             string root = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), "scene-test-" + Guid.NewGuid())).FullName;
@@ -54,6 +69,7 @@ namespace KKPEHeightLock
 
         static void Main(string[] args)
         {
+            CheckUncensorGuid();
             CheckSceneNavigation();
             var cards = Enumerable.Range(1, 20).Select(i => i.ToString()).ToList();
             foreach (int count in new[] { 1, 19, 20, 77, 100, 501 })
