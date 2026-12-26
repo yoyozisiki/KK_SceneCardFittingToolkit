@@ -7,6 +7,8 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
+    internal enum SceneLoadOrigin { Studio, Shortcut, Panel, Pipeline }
+
     /// <summary>备份当前场景并覆盖保存。</summary>
     public static class SceneSaver
     {
@@ -14,12 +16,12 @@ namespace KKPEHeightLock
         public static string CurrentPath { get; private set; }
 
         // 与当前场景绑定，不能在异步加载入口返回时就恢复自动处理。
-        internal static bool IsShortcutScene { get; private set; }
+        internal static SceneLoadOrigin Origin { get; private set; }
 
         internal static void ClearCurrent()
         {
             CurrentPath = null;
-            IsShortcutScene = false;
+            Origin = SceneLoadOrigin.Studio;
         }
 
         /// <summary>在这个时间点之前，拦掉游戏自带的存档（它把 Ctrl+S 也绑成了存场景）。</summary>
@@ -32,7 +34,7 @@ namespace KKPEHeightLock
             {
                 if (!File.Exists(path)) return;
                 CurrentPath = Path.GetFullPath(path);
-                IsShortcutScene = ScenePlayerModule.StartingShortcut;
+                Origin = ScenePlayerModule.StartingLoad;
             }
             catch (Exception) { }
         }

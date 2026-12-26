@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    /// <summary>仅从服装动骨移除角色外部的碰撞体引用。</summary>
+    /// <summary>仅从服装、头发和饰品动骨移除角色外部的碰撞体引用。</summary>
     internal static class ClothColliderDetach
     {
         private const BindingFlags Inst =
@@ -32,14 +32,14 @@ namespace KKPEHeightLock
             }
             else if (total == 0)
             {
-                KKPEHeightLockPlugin.Log.LogMessage("[碰撞体] 衣服动骨 " + bones
+                KKPEHeightLockPlugin.Log.LogMessage("[碰撞体] 衣服、头发和饰品动骨 " + bones
                     + " 个，未发现外部碰撞体绑定（无吸附可断，动骨保持原样）");
             }
             else
             {
-                KKPEHeightLockPlugin.Log.LogMessage("[碰撞体] 衣服动骨已摘除 " + total
+                KKPEHeightLockPlugin.Log.LogMessage("[碰撞体] 衣服、头发和饰品动骨已摘除 " + total
                     + " 处外部碰撞体绑定（扫了 " + bones
-                    + " 个衣服动骨；动骨保持启用，角色自身碰撞体保留）");
+                    + " 个衣服、头发和饰品动骨；动骨保持启用，角色自身碰撞体保留）");
             }
             return total;
         }
@@ -51,6 +51,13 @@ namespace KKPEHeightLock
             if (ci == null) return 0;
 
             var roots = CollectClothRoots(ci);
+            // Keep the character body on the native path. Only clean wearable roots.
+            if (ci.objAccessory != null)
+                foreach (var go in ci.objAccessory)
+                    if (go && !roots.Contains(go)) roots.Add(go);
+            if (ci.objHair != null)
+                foreach (var go in ci.objHair)
+                    if (go && !roots.Contains(go)) roots.Add(go);
             if (roots.Count == 0) return 0;
 
             int removed = 0;
@@ -75,7 +82,7 @@ namespace KKPEHeightLock
             return removed;
         }
 
-        /// <summary>衣服根节点：优先 objClothes，取不到时按 Body* 子节点兜底。</summary>
+        /// <summary>只用 objClothes 提供的衣服根节点，避免将整个 BodyTop 骨架当成服装。</summary>
         private static List<GameObject> CollectClothRoots(ChaControl ci)
         {
             var list = new List<GameObject>();
@@ -91,22 +98,7 @@ namespace KKPEHeightLock
             catch (Exception) { }
             if (list.Count > 0) return list;
 
-            // objClothes 为 null 时按层级找：角色根下直接挂 BodyTop / BodyBot / BodyBra ...
-            try
-            {
-                var ts = ci.GetComponentsInChildren<Transform>(true);
-                if (ts != null)
-                    for (int i = 0; i < ts.Length; i++)
-                    {
-                        var t = ts[i];
-                        if (t == null || t == ci.transform) continue;
-                        string n = t.name;
-                        if (!n.StartsWith("Body", StringComparison.Ordinal)) continue;
-                        if (n == "Body" || n == "BodyBase") continue;
-                        if (!list.Contains(t.gameObject)) list.Add(t.gameObject);
-                    }
-            }
-            catch (Exception) { }
+            // BodyTop can contain the entire skeleton. Never infer clothing from its name.
             return list;
         }
 

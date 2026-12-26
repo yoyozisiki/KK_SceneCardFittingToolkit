@@ -51,9 +51,12 @@ namespace KKPEHeightLock
                 /// <summary>要每帧压回去的 bust 骨骼（KKPE/HSPE 的模块是逐帧写骨头的，写一次压不住）。</summary>
                 public List<Transform> bustBones;
                 public List<Vector3> bustScales;
+                public BodySnap bustSource;
             }
 
             private static readonly List<HeightEntry> _heights = new List<HeightEntry>();
+
+            internal static void ClearLocks() => _heights.Clear();
 
             public static bool IsFemale(Studio.OCIChar oci)
             {
@@ -400,7 +403,7 @@ namespace KKPEHeightLock
                     if (!want)
                     {
                         // 不抄乳量：只清掉旧锁，不给这张卡建条目（免得顺带把身高锁也开了）
-                        if (e != null) { e.bustBones = null; e.bustScales = null; }
+                        if (e != null) { e.bustBones = null; e.bustScales = null; e.bustSource = null; }
                         return;
                     }
 
@@ -421,6 +424,7 @@ namespace KKPEHeightLock
                     if (e == null) e = EntryOf(oci);
                     e.bustBones = bones;
                     e.bustScales = scales;
+                    e.bustSource = snap;
                 }
                 catch (Exception ex) { Log("锁定乳量骨骼失败：" + ex.Message); }
             }
@@ -441,14 +445,39 @@ namespace KKPEHeightLock
                 return e;
             }
 
+            // Pushup 在上衣/内衣显隐时会重写滑块与物理参数。
+            // 只修正被覆盖的值，避免角色卡的骨骼位置和场景卡的缩放不匹配。
+            private static void SyncLockedBust(ChaControl ci, BodySnap source)
+            {
+                var body = ci.fileBody;
+                if (body == null || body.shapeValueBody == null || source?.shape == null) return;
+                foreach (int k in BustIdx)
+                {
+                    if (k >= body.shapeValueBody.Length || k >= source.shape.Length) continue;
+                    float value = source.shape[k];
+                    if (Mathf.Approximately(body.shapeValueBody[k], value)) continue;
+                    body.shapeValueBody[k] = value;
+                    ci.SetShapeBodyValue(k, value);
+                }
+                if (!Mathf.Approximately(body.bustSoftness, source.softness))
+                    ci.ChangeBustSoftness(source.softness);
+                if (!Mathf.Approximately(body.bustWeight, source.weight))
+                    ci.ChangeBustGravity(source.weight);
+            }
+
             /// <summary>每帧压回身高（在动画之后、VideoExport 截帧之前）。</summary>
             public static void TickHeight()
             {
                 for (int i = _heights.Count - 1; i >= 0; i--)
                 {
                     var e = _heights[i];
-                    if (e.oci == null) { _heights.RemoveAt(i); continue; }
+                    if (e.oci == null || e.oci.charInfo == null) { _heights.RemoveAt(i); continue; }
 
+                    if (e.bustSource != null)
+                    {
+                        SyncLockedBust(e.oci.charInfo, e.bustSource);
+                        if (e.bustBones == null) LockBust(e.oci, e.bustSource);
+                    }
                     if (e.bustBones != null)
                         for (int b = 0; b < e.bustBones.Count; b++)
                         {
@@ -460,7 +489,6 @@ namespace KKPEHeightLock
                     if (!e.wantHeight) continue;
                     if (e.bone == null)
                     {
-                        if (e.oci.charInfo == null) { _heights.RemoveAt(i); continue; }
                         e.bone = FindBone(e.oci.charInfo.transform, Cfg.BoneName.Value);
                         if (e.bone == null) continue;
                     }

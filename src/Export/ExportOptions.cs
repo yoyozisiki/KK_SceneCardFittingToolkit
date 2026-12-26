@@ -89,8 +89,6 @@ namespace KKPEHeightLock
         public float ClampCharLight = 0.9f, MinCharLight = 0.75f;
         public float ModMapLightMax = 0.9f;
 
-        /// <summary>KKUSSitem 材质的 ShadowPower 下限；0 = 不处理。</summary>
-        public float MinShadowPower = 0.85f;
 
         /// <summary>裙子/腿穿模：角色自身碰撞体（骨盆/大腿/小腿）半径倍率；1 = 不处理。</summary>
         public float SkirtColliderScale = 1f;

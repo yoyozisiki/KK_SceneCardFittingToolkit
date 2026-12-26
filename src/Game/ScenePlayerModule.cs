@@ -75,7 +75,7 @@ namespace KKPEHeightLock
             {
                 string current = SceneSaver.CurrentPath;
                 string path = SceneNavigation.Adjacent(current, current == null ? CurrentSceneDir() : null, next);
-                if (path != null) LoadScene(path, true);
+                if (path != null) LoadScene(path, SceneLoadOrigin.Shortcut);
             }
             catch (Exception e)
             {
@@ -84,37 +84,43 @@ namespace KKPEHeightLock
         }
 
         // 加载入口的 Harmony Prefix 同步读取来源。场景本身的标记由 SceneSaver 保留到下次加载。
-        internal static bool StartingShortcut { get; private set; }
+        internal static SceneLoadOrigin StartingLoad { get; private set; }
 
-        /// <summary>加载场景文件。</summary>
-        public static void LoadScene(string path)
+        // O/P、面板和预览/导出用同一入口。只在调用 Studio 时声明来源，
+        // 异步阶段由 SceneSaver 保留，预览结束也不应切回全局身高锁。
+        internal static IEnumerator BeginLoad(string path, SceneLoadOrigin origin)
         {
-            LoadScene(path, false);
+            if (!File.Exists(path)) throw new FileNotFoundException("找不到场景卡", path);
+            var studio = Singleton<Studio.Studio>.Instance;
+            if (studio == null) throw new InvalidOperationException("找不到 Studio 实例");
+
+            var previous = StartingLoad;
+            StartingLoad = origin;
+            try
+            {
+                SceneSaver.NoteLoaded(path);
+                // 保留 JetPack 等插件对 Studio 原生协程的补丁。
+                var coroutine = studio.LoadSceneCoroutine(path);
+                if (coroutine == null && !studio.LoadScene(path))
+                    throw new InvalidOperationException("Studio 未能载入场景卡：" + path);
+                return coroutine;
+            }
+            finally { StartingLoad = previous; }
         }
 
-        private static void LoadScene(string path, bool shortcut)
+        /// <summary>面板读卡后可执行面板指定的自动操作。</summary>
+        public static void LoadScene(string path)
+        {
+            LoadScene(path, SceneLoadOrigin.Panel);
+        }
+
+        private static void LoadScene(string path, SceneLoadOrigin origin)
         {
             try
             {
-                if (!File.Exists(path)) return;
-                var studio = Singleton<Studio.Studio>.Instance;
-                if (studio == null) return;
                 KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: loading {path}");
-                IEnumerator coroutine;
-                StartingShortcut = shortcut;
-                try
-                {
-                    SceneSaver.NoteLoaded(path);
-                    // 走 Studio 原生协程，保留 JetPack 等插件的 VR 恢复补丁。
-                    coroutine = studio.LoadSceneCoroutine(path);
-                    if (coroutine == null)
-                    {
-                        studio.LoadScene(path);
-                        return;
-                    }
-                }
-                finally { StartingShortcut = false; }
-                KKPEHeightLockPlugin.Instance.StartCoroutine(coroutine);
+                IEnumerator coroutine = BeginLoad(path, origin);
+                if (coroutine != null) KKPEHeightLockPlugin.Instance.StartCoroutine(coroutine);
             }
             catch (Exception e)
             {

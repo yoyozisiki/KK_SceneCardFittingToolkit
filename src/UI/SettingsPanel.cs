@@ -209,7 +209,7 @@ namespace KKPEHeightLock
             DrawMaterialSettings();
             HLine();
             Cfg.ExportShoeLegSkin.Value = GUILayout.Toggle(Cfg.ExportShoeLegSkin.Value,
-                L10n.T("鞋袜独立腿部材质使用 KKLT/Skin"), _toggle, GUILayout.Height(28));
+                L10n.T("鞋袜独立腿部材质跟随全局皮肤"), _toggle, GUILayout.Height(28));
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("尾巴和腰饰透明度"), _label, GUILayout.Width(165));
             FloatField(Cfg.ExportWaistAlpha, 60);
@@ -248,12 +248,6 @@ namespace KKPEHeightLock
             GUILayout.Label(L10n.T("P-MODMAP 点光上限"), _label, GUILayout.Width(190));
             FloatField(Cfg.ExportModMapLightMax, 58);
             GUILayout.Label(L10n.T("0 = 不处理"), _labelSm);
-            GUILayout.EndHorizontal();
-            // 阴影下限：只对 shader 为 KKUSSitem 的衣物/饰品材质生效
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(L10n.T("阴影下限"), _label, GUILayout.Width(96), GUILayout.Height(24));
-            FloatField(Cfg.ExportMinShadowPower, 58);
-            GUILayout.Label(L10n.T("仅 KKUSSitem 衣物，0 = 不处理"), _labelSm, GUILayout.Height(24));
             GUILayout.EndHorizontal();
         }
 

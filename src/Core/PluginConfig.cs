@@ -92,8 +92,6 @@ namespace KKPEHeightLock
         internal static ConfigEntry<bool> ExportMaleAlphaEnabled;
         /// <summary>角色光照亮度上限（0 = 不处理；仅应用全局皮肤时生效）。</summary>
         internal static ConfigEntry<float> ExportClampCharLight, ExportMinCharLight, ExportModMapLightMax;
-        /// <summary>KKUSSitem 材质的 ShadowPower 下限（0 = 不处理）。</summary>
-        internal static ConfigEntry<float> ExportMinShadowPower;
         /// <summary>全局 female 皮肤卡（相对 UserData 或绝对路径；空 = 不应用）。</summary>
         internal static ConfigEntry<string> ExportGlobalSkinCard;
         internal static readonly ConfigEntry<bool>[] PartColors = new ConfigEntry<bool>[PartMaterials.Keys.Length];
@@ -119,12 +117,12 @@ namespace KKPEHeightLock
                 "在游戏内切换启用开关的快捷键。");
             LockMode = config.Bind("General", "LockMode", BodyLockMode.HeightOnly,
                 "身材锁定模式:\n" +
-                "HeightOnly = 只锁定身高骨骼缩放(cf_n_height),不保留身材参数\n" +
+                "HeightOnly = 仅锁定工具箱换过的女角色的身高骨骼缩放(cf_n_height),不保留身材参数\n" +
                 "ShapeOnly = 变更角色时只保留体型滑块(身高/三围等 shapeValueBody)\n" +
                 "AllBody = 变更角色时保留全部体型参数(体型滑块 + 胸部软硬度 + 骨架类型)");
 
             AutoReplaceOnLoad = config.Bind("SceneReplace", "AutoReplaceOnLoad", false,
-                "加载场景卡后,自动把场景中的角色替换为指定角色卡。");
+                "仅在工具箱播放器面板读卡后自动替换角色。");
             ReplaceFemaleOnLoad = config.Bind("SceneReplace", "ReplaceFemaleOnLoad", true,
                 "自动替换时是否替换女角色(需 AutoReplaceOnLoad 开启)。");
             ReplaceMaleOnLoad = config.Bind("SceneReplace", "ReplaceMaleOnLoad", true,
@@ -137,9 +135,9 @@ namespace KKPEHeightLock
                 "在游戏内手动触发一次按性别替换角色的快捷键。");
 
             AutoRemoveSpheres = config.Bind("SceneTools", "AutoRemoveSpheres", false,
-                "加载场景后自动隐藏无用球体(灯光/阴影辅助球)。");
+                "仅在工具箱播放器面板读卡后自动隐藏无用球体(灯光/阴影辅助球)。");
             AutoDecensor = config.Bind("SceneTools", "AutoDecensor", false,
-                "加载场景后自动去码(移除马赛克/圣光材质)。");
+                "仅在工具箱播放器面板读卡后自动去码(移除马赛克/圣光材质)。");
 
             SceneDir = config.Bind("ScenePlayer", "SceneDir", "UserData/studio/scene",
                 "场景播放器扫描的场景目录(默认 UserData/studio/scene)。");
@@ -148,7 +146,7 @@ namespace KKPEHeightLock
             RandomMaleDir = config.Bind("ScenePlayer", "RandomMaleDir", "",
                 "随机替换男角色卡的目录。留空 = 用 UserData/chara/male。");
             RetainHeightOnRandom = config.Bind("ScenePlayer", "RetainHeightOnRandom", true,
-                "随机替换角色时保留原身高(防穿模)。");
+                "随机替换女角色时保留原身高(防穿模)。");
             PrevSceneKey = config.Bind("ScenePlayer", "PrevSceneKey", new KeyboardShortcut(KeyCode.O),
                 "仅加载当前场景卡同文件夹内的上一张，跳过自动处理。");
             NextSceneKey = config.Bind("ScenePlayer", "NextSceneKey", new KeyboardShortcut(KeyCode.P),
@@ -234,11 +232,11 @@ namespace KKPEHeightLock
                 "体型 44 个滑块取自场景原角色（关 = 用角色卡自己的）。");
             ExportBustFromScene = config.Bind("AutoExport", "BustFromScene", false,
                 "乳量取自场景原角色：滑块 10 项 + 乳晕大小 + bust 骨骼缩放（KKPE 手调的部分）+ 乳摇物理参数。\n"
-                + "⚠ 只有「体型也取自场景」时才生效：体型用角色卡时，场景的乳摇参数和卡的身体不匹配，会胸腔塌陷。");
+                + "可独立于体型滑块启用。切换衣服显隐时保持场景的乳量参数与骨骼缩放一致。");
             ExportBoneFromScene = config.Bind("AutoExport", "BoneFromScene", false,
                 "骨架类型 typeBone 取自场景原角色（关 = 用角色卡自己的）。");
             ExportLockHeight = config.Bind("AutoExport", "LockHeight", true,
-                "锁定 cf_n_height 身高，不被姿势动画覆盖。");
+                "仅锁定预览或导出中替换过的女角色的 cf_n_height。");
             ExportDecensor = config.Bind("AutoExport", "Decensor", true,
                 "导出前去掉场景里的马赛克/圣光材质。");
             ExportRemoveSpheres = config.Bind("AutoExport", "RemoveSpheres", true,
@@ -272,10 +270,6 @@ namespace KKPEHeightLock
                 new ConfigDescription("全局皮肤角色灯下限，超过上限时以上限为准。", new AcceptableValueRange<float>(0f, 10f)));
             ExportModMapLightMax = config.Bind("AutoExport", "ModMapLightMax", 0.9f,
                 new ConfigDescription("P-MODMAP 点光独立上限，0 不处理。", new AcceptableValueRange<float>(0f, 10f)));
-            ExportMinShadowPower = config.Bind("AutoExport", "MinShadowPower", 0.85f,
-                new ConfigDescription("衣物/饰品的 ShadowPower 下限（这个值越小越亮，卡里常被调到 0.5 导致过曝）。\n"
-                    + "只处理 shader 为 KKUSSitem 的材质，不碰皮肤与脸。0 = 不处理。",
-                    new AcceptableValueRange<float>(0f, 1f)));
             ExportFadeSeconds = config.Bind("AutoExport", "FadeSeconds", 1f,
                 "头尾各多录多少秒用于淡入淡出（0 = 不淡入淡出）。");
             ExportReplaceSettle = config.Bind("AutoExport", "ReplaceSettleSeconds", 3f,
@@ -293,7 +287,7 @@ namespace KKPEHeightLock
                 + "默认 kosi(骨盆) + thigh(大腿) + leg(小腿/膝)。留空 = 用默认值。");
             ExportTimelineSpeed = config.Bind("AutoExport", "TimelineSpeed", 1f, "原有 Timeline 速度的倍率，0.1~4，输出帧率不变。");
             ExportAuditSkin = config.Bind("AutoExport", "AuditSkin", true, "录制前采样可见皮肤亮度并记录异常。");
-            ExportShoeLegSkin = config.Bind("AutoExport", "ShoeLegSkin", false, "将鞋袜独立腿部皮肤材质匹配为 KKLT/Skin。");
+            ExportShoeLegSkin = config.Bind("AutoExport", "ShoeLegSkin", false, "鞋袜独立腿部材质跟随全局皮肤，未指定模板时跟随角色当前身体主材质。");
             ExportWaistAlpha = config.Bind("AutoExport", "WaistAlpha", 1f, "尾巴和腰部饰品透明度，1 保持原样。");
             ExportH265 = config.Bind("AutoExport", "H265", false, "使用 H.265 编码 MP4。");
             ExportFps = config.Bind("AutoExport", "Fps", 60,

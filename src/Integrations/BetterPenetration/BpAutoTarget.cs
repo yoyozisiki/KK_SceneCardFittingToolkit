@@ -7,7 +7,7 @@ using UnityEngine;
 namespace KKPEHeightLock
 {
     /// <summary>在录制或保存前刷新 BP 的目标绑定。</summary>
-    internal static class BpAutoTarget
+    internal static partial class BpAutoTarget
     {
         /// <summary>下拉里的 "Off"。</summary>
         internal const int Off = 0;
@@ -72,7 +72,7 @@ namespace KKPEHeightLock
         }
 
         /// <summary>
-        /// 刷新场景里所有 male 的 Auto-Target（协程：切换试目标要跨帧让节点约束生效）。
+        /// 只为没有场景定位约束的角色刷新目标。
         /// </summary>
         internal static IEnumerator RefreshCo()
         {
@@ -103,6 +103,13 @@ namespace KKPEHeightLock
 
                 males++;
                 string name = cc.name;
+
+                // 在初始化和释放 FK 之前检查。作者可能用道具或时间轴驱动目标。
+                if (HasSceneTarget(cc))
+                {
+                    KKPEHeightLockPlugin.Log.LogMessage("[BP] " + name + " 保留原场景定位约束，跳过自动重绑");
+                    continue;
+                }
 
                 bool valid = false, agentReady = false;
                 int before = Off;
@@ -135,9 +142,7 @@ namespace KKPEHeightLock
                     try { _mReleaseFk.Invoke(comp, null); } catch (Exception) { }
                 }
 
-                // 照手动切换的做法：切到第 3 项让它重挑一次，再切回目标项
-                yield return ToggleCo(comp, 2);
-
+                // 只尝试期望的目标。切到其他模式再切回时，缺失目标骨会留下错误的约束。
                 SafeSetTarget(comp, desired);
                 bool checkedOk = InvokeCheck(comp);
                 if (checkedOk) rebound++;
@@ -173,13 +178,32 @@ namespace KKPEHeightLock
                     + " 个，写回卡数据 " + saved + " 个");
         }
 
-        /// <summary>切到某个试目标并让它重挑一次，再让节点约束跑两帧。</summary>
-        private static IEnumerator ToggleCo(object controller, int option)
+        private static bool HasSceneTarget(ChaControl owner)
         {
-            SafeSetTarget(controller, option);
-            InvokeCheck(controller);
-            yield return null;
-            yield return null;
+            var nc = NcPlugin();
+            if (nc == null) return false;
+            try
+            {
+                var field = AccessTools.Field(nc.GetType(), "_constraints");
+                if (!(field?.GetValue(nc) is IList constraints)) return true;
+                foreach (var constraint in constraints)
+                {
+                    if (constraint == null) continue;
+                    var type = constraint.GetType();
+                    var child = AccessTools.Field(type, "childTransform")?.GetValue(constraint) as Transform;
+                    if (!child || (child.name != "k_f_dan_entry" && child.name != "k_f_dan_end")) continue;
+                    if (child.GetComponentInParent<ChaControl>() != owner) continue;
+                    // 禁用的约束也可能在播放中被 Timeline 打开。
+                    var parent = AccessTools.Field(type, "parentTransform")?.GetValue(constraint) as Transform;
+                    if (parent) return true;
+                }
+            }
+            catch (Exception e)
+            {
+                KKPEHeightLockPlugin.Log.LogWarning("[BP] 检查定位约束失败，保留现状：" + e.Message);
+                return true;
+            }
+            return false;
         }
 
         private static void SafeSetTarget(object controller, int value)

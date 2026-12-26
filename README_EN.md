@@ -15,10 +15,9 @@ The sole entry point for creating scene card sets, integrating the functionality
 5. Remove the new node binding caused by the J694 bone sphere after replacing the female character
 6. Limit lighting for female characters in scene cards
 7. Add transparency processing for male characters, skipping specific parts
-8. Apply exposure suppression to KKUSS materials
-9. Enable specified clothing and parts from the character card
-10. Specify the character card’s body type, limit height, and determine whether the skeleton follows the female character in the scene card
-11. Specify the preview after the scene card is replaced
+8. Enable specified clothing and parts from the character card
+9. Specify the character card’s body type, limit height, and determine whether the skeleton follows the female character in the scene card
+10. Specify the preview after the scene card is replaced
 
 ## 2.Merge after rendering each scene card frame by frame
 

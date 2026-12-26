@@ -101,9 +101,25 @@ namespace KKPEHeightLock
                 KKPEHeightLockPlugin.Log.LogInfo("KKPEHeightLock: 身高锁已启用（含手动改值同步）");
         }
 
+        // 只登记工具箱主动换过的女角色。原生读卡和 O/P 不创建任何 KKPE 缩放记录。
+        internal static void TrackReplacement(Studio.OCIChar oci)
+        {
+            if (!Cfg.Enabled.Value || Cfg.LockMode.Value != BodyLockMode.HeightOnly
+                || !AutoExport.BodySnap.IsFemale(oci)) return;
+            _boneCache.Remove(oci);
+            var bone = FindHeightBone(oci);
+            if (bone != null) _lockedScales[oci] = bone.localScale;
+        }
+
+        internal static void OnSceneLoaded()
+        {
+            _boneCache.Clear();
+            _lockedScales.Clear();
+        }
+
         private static void Prefix(BonesEditor __instance)
         {
-            if (_disabled || SceneSaver.IsShortcutScene) return;
+            if (_disabled || _lockedScales.Count == 0 || StudioSaveLoadApi.LoadInProgress) return;
             try
             {
                 if (!Cfg.Enabled.Value) return;
@@ -119,7 +135,7 @@ namespace KKPEHeightLock
                 if (typeVal != 1) return;
 
                 var ociChar = _ociCharField.GetValue(target) as Studio.OCIChar;
-                if (ociChar == null || ociChar.charInfo == null) return;
+                if (!AutoExport.BodySnap.IsFemale(ociChar) || !_lockedScales.TryGetValue(ociChar, out var lockedScale)) return;
 
                 var bone = FindHeightBone(ociChar);
                 if (bone == null) return;
@@ -151,12 +167,7 @@ namespace KKPEHeightLock
                 }
 
                 // 不在 dirty → 用基准值(而非被动画污染的当前值)自动锁定 scale
-                Vector3 lockedScale;
-                if (!_lockedScales.TryGetValue(ociChar, out lockedScale))
-                    lockedScale = bone.localScale; // 首次:记录当前缩放作为基准
-
                 _setBoneScaleMethod.Invoke(__instance, new object[] { bone, lockedScale });
-                _lockedScales[ociChar] = lockedScale;
                 KKPEHeightLockPlugin.Log.LogDebug($"Locked scale of {bone.name} = {lockedScale}");
             }
             catch (Exception e)

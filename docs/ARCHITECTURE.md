@@ -17,7 +17,7 @@
 
 默认 O / P 通过 `SceneNavigation.Adjacent` 在当前卡所在文件夹内循环，只加载原卡。尚未载入场景时，P 从播放器所选目录的第一张开始，O 从最后一张开始。面板的 ◀ / ▶ 和随机仍包含子目录。
 
-`SceneSaver` 在 Studio 加载入口记录完整路径和快捷键来源。该标记覆盖异步加载及身高锁的后续帧，普通加载或清空场景时重置。Ctrl+Y 单独备份并覆盖保存。导出期间禁用这三项快捷键。Esc 暂停或继续，录制中暂停会丢弃当前半成品，恢复后使用独立的 `_r2` 等目录重录。
+`SceneSaver` 记录完整路径和加载来源。原生面板和 O/P 读卡均跳过工具箱的自动换人、清理和身高锁。只有播放器面板的按钮会执行面板设置的自动操作。预览和导出与 O/P 共用 `ScenePlayerModule.BeginLoad`，随后按本轮设置处理。读卡期间点停止会在进入换人准备前退出。身高锁只针对工具箱实际替换的女角色，预览和导出独立使用 `BodySnap` 管理，换场景或清空时释放。Ctrl+Y 单独备份并覆盖保存。导出期间禁用这三项快捷键。Esc 暂停或继续，录制中暂停会丢弃当前半成品，恢复后使用独立的 `_r2` 等目录重录。
 
 ## 单卡时序
 
@@ -30,7 +30,7 @@
 | 3 | ClothesStage | 应用套装、部件状态，恢复体型。 |
 | 4 | PoseStage | 换人后定位到开头，播放三帧再暂停，解除衣服动骨对外部碰撞体的引用。 |
 | 5 | SkirtColliderStage | 按配置调整角色指定骨骼上的碰撞体半径。 |
-| 6 | SceneCleanupStage | 按选项清理道具、关闭 Bloom、限制角色灯与衣物阴影、处理透明度，静音被隐藏道具的显隐轨道。 |
+| 6 | SceneCleanupStage | 按选项清理道具、关闭 Bloom、限制角色灯、处理透明度，静音被隐藏道具的显隐轨道。 |
 | 7 | SkinStage | 应用全局皮肤并补写，等待物理稳定，恢复景深，刷新 BP 目标，处理鞋袜腿片与腰饰，再检查皮肤亮度。预览省略物理等待。 |
 | 8 | TimingStage | 读取 Timeline 时长，应用时长下限与头尾补时，配置 VideoExport。 |
 | 9 | CaptureStage | 开录前设置黑场，按已采帧数推进淡入淡出，短卡循环，结束后恢复界面。 |
@@ -38,6 +38,7 @@
 
 ## 修改时需要保留的行为
 
+- [BP 换人定位](../src/Integrations/BetterPenetration/BpAutoTarget.Pair.cs) 只在预览或导出成功替换唯一女角色后运行。H Anim#63 的男角色启用了第一种自动定位模式，入口与终点却共用 `dane`。若缺少目标骨，且角色指定的旧 `bp.sac_*` 模型不存在或未指定模型，当前场景可使用已安装的 `BP.innie`。等 BP 重建完成并确认两个新约束都指向替换角色后，才清除旧的两条定位。原生加载不走此流程。回归时检查换人后入口和终点分别跟随 `cf_J_Vagina_root` 与 `cf_j_waist01`，重新原生读卡后两者仍跟随 `dane`。
 - [SkinMaterialCache](../src/Export/SkinMaterialCache.cs) 将模板卡的 MaterialEditor 编辑缓存到游戏的 `BepInEx/config/SkinCache/`。首次应用使用 `ReloadNoAsync(true, true, true, false)` 保留头部与表情组件。补写材质时不要重新加载头部，以免破坏 Timeline 口型。
 - [HideRules](../src/Core/HideRules.cs) 读取 `BepInEx/config/kk_scenecardfittingtoolkit_hide_rules.ini`。道具只隐藏，保留场景对象。スフィア(通常) 和 スフィア(影) 分别按完整节点名匹配去码和辅助球规则。排查误判查看同目录的 `kk_scenecardfittingtoolkit_hide.log`。
 - LateUpdate 执行时间轴暂停控制、身体锁定和外部命令轮询。OnGUI 先绘制淡入淡出黑场，再判断是否隐藏插件界面。ReShade 预设由插件只读检查。

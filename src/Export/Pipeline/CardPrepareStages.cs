@@ -43,6 +43,9 @@ namespace KKPEHeightLock
             else
                 AutoExport.Log("[警告] 30 秒内没等到 KKAPI 的 SceneLoad 事件，继续处理（这张卡可能没真正载入）");
 
+            // 读卡中点停止，等 Studio 完成读卡后直接交回原场景。
+            if (AutoExport.CancelRequested) { AutoExport.HoldTimeline = false; c.Aborted = true; yield break; }
+
             // 事件之后贴图/模型还要一点时间上屏，固定给 2 秒，再等相机停稳
             yield return new WaitForSeconds(2f);
             IEnumerator settle = AutoExport.WaitCameraSettle(8f);
@@ -63,6 +66,8 @@ namespace KKPEHeightLock
     {
         public IEnumerator Run(CardContext c)
         {
+            // 等待相机期间也可能已停止，不再进入换人前的碰撞体处理。
+            if (AutoExport.CancelRequested) { AutoExport.HoldTimeline = false; c.Aborted = true; yield break; }
             ExportOptions o = c.Options;
 
             c.ClampLight = o.ModMapLightMax > 0f || (!string.IsNullOrEmpty(o.GlobalSkinCard)
@@ -81,7 +86,7 @@ namespace KKPEHeightLock
             {
                 AutoExport.SetPhase("替换 female：主卡 " + (hasMain ? AutoExport.NameOf(o.FemaleCard, false) : "（无）")
                     + " / 次卡 " + (hasSubs ? o.SubCards.Count + " 张" : "（无）"));
-                IEnumerator rep = AutoExport.ReplaceFemale(o, c.ScenePath);
+                IEnumerator rep = AutoExport.ReplaceFemale(c);
                 while (rep.MoveNext()) yield return rep.Current;
                 c.DidReplace = true;
             }
@@ -135,7 +140,7 @@ namespace KKPEHeightLock
             yield return null;
 
             // 上面只是不让「新动骨再被自动登记」；场景里已经登记好的那份绑定还在。
-            // 这里把衣服动骨上引用的外部碰撞体摘掉（J694 那类独立道具）：
+            // 这里只清理服装、饰品和头发动骨，保留 J694 对身体动骨的原生绑定。
             // 动骨保持启用、照常摆动，角色自身的碰撞体保留 → 不穿模、不冻结、不动 male。
             AutoExport.SetPhase("断开衣服动骨的外部碰撞体…");
             try { AutoExport.DetachClothColliders(); }
@@ -222,16 +227,6 @@ namespace KKPEHeightLock
                 yield return null;
             }
 
-            // 只作用于 shader 为 KKUSSitem 的衣物/饰品材质；放在换人/换装之后，
-            // 这时材质才是最终那套。不动 Addcolor（作者调过的配色）。
-            if (o.MinShadowPower > 0f)
-            {
-                AutoExport.SetPhase("抑制过曝（ShadowPower）…");
-                try { SceneTools.ClampKkussOverexposure(o.MinShadowPower); }
-                catch (Exception e) { AutoExport.Log("过曝抑制失败：" + e.Message); }
-                yield return null;
-            }
-
             // 放在去码之后：换 shader 会重置材质状态，先做完别的再动它。
             // 总开关关掉时完全不碰 male 的材质，透明度数值保留。
             if (!o.MaleAlphaEnabled)
@@ -278,6 +273,12 @@ namespace KKPEHeightLock
                 try { SkinMaterialCache.ApplyToAll(o.GlobalSkinCard, true); }
                 catch (Exception e) { AutoExport.Log("应用全局皮肤（二次）失败：" + e.Message); }
                 yield return null;
+            }
+
+            if (c.SingleReplacement != null && !AutoExport.CancelRequested)
+            {
+                var repair = BpAutoTarget.RepairPair(Singleton<Studio.Studio>.Instance, c.SingleReplacement);
+                while (repair.MoveNext()) yield return repair.Current;
             }
 
             // 等物理稳定：上面每一步都会重建网格或改骨骼，全部改完 → 让动骨静下来 → 开录

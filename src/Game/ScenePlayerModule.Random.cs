@@ -109,17 +109,18 @@ namespace KKPEHeightLock
 
                     // 保留身高
                     float origHeight = 0f;
-                    if (Cfg.RetainHeightOnRandom.Value)
+                    if (sex == 1 && Cfg.RetainHeightOnRandom.Value)
                     {
                         try { origHeight = oci.charInfo.chaFile.custom.body.shapeValueBody[0]; } catch (Exception) { }
                     }
 
                     oci.ChangeChara(card);
 
-                    if (Cfg.RetainHeightOnRandom.Value && origHeight > 0f)
+                    if (sex == 1 && Cfg.RetainHeightOnRandom.Value && origHeight > 0f)
                     {
                         try { oci.charInfo.chaFile.custom.body.shapeValueBody[0] = origHeight; } catch (Exception) { }
                     }
+                    HeightLockPatches.TrackReplacement(oci);
                     replaced++;
                 }
                 KKPEHeightLockPlugin.Log.LogMessage($"ScenePlayer: randomly replaced {replaced} character(s)");

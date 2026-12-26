@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.5.0";
+        public const string Version = "3.5.1";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -133,7 +133,8 @@ namespace KKPEHeightLock
             // 加载场景期间把时间轴按住：它一开播就暂停，最多走一两帧
             AutoExport.TickTimelineHold();
             // 身高锁：动画写完骨骼之后、VideoExport 截帧之前压回去
-            if (!SceneSaver.IsShortcutScene) AutoExport.BodySnap.TickHeight();
+            if (SceneSaver.Origin == SceneLoadOrigin.Pipeline && !StudioSaveLoadApi.LoadInProgress)
+                AutoExport.BodySnap.TickHeight();
             // 外部监控脚本的命令通道（状态文件 / stop_after_card / 快照续导）
             AutoExport.TickExternal();
         }
@@ -152,9 +153,11 @@ namespace KKPEHeightLock
             if (args.Operation == SceneOperationKind.Clear) SceneSaver.ClearCurrent();
             if (args.Operation == SceneOperationKind.Import) return;
 
-            // 面板下次显示时再刷新全库，O/P 只读同目录，跳过所有自动修改。
+            HeightLockPatches.OnSceneLoaded();
+            AutoExport.BodySnap.ClearLocks();
+            // 原生面板和 O/P 只记路径。预览、导出由各自的流水线处理。
             ScenePlayerModule.InvalidateSceneList();
-            if (args.Operation != SceneOperationKind.Load || SceneSaver.IsShortcutScene || !Cfg.Enabled.Value) return;
+            if (args.Operation != SceneOperationKind.Load || SceneSaver.Origin != SceneLoadOrigin.Panel || !Cfg.Enabled.Value) return;
 
             // 场景工具:去无用球体 / 去码(独立开关,与角色替换互不影响)
             if (Cfg.AutoRemoveSpheres.Value)

@@ -34,7 +34,6 @@ namespace KKPEHeightLock
             o.MaleAlpha = Cfg.ExportMaleAlpha.Value;
             o.MaleAlphaEnabled = Cfg.ExportMaleAlphaEnabled.Value;
             o.ClampCharLight = Cfg.ExportClampCharLight.Value;
-            o.MinShadowPower = Cfg.ExportMinShadowPower.Value;
             o.SkirtColliderScale = Mathf.Max(1f, Cfg.ExportSkirtColliderScale.Value);
             o.SkirtColliderBones = Cfg.ExportSkirtColliderBones.Value;
             o.GlobalSkinCard = ResolveUserDataPath(PathFix.Read(Cfg.ExportGlobalSkinCard.Value));

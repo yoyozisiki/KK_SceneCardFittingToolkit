@@ -8,7 +8,7 @@ namespace KKPEHeightLock
     /// <summary>换人前关闭 KKPE 自动绑定新动骨。</summary>
     internal static class ColliderBindingFix
     {
-        /// <summary>关掉所有碰撞体的「自动吸附新动骨」，返回改动的碰撞体个数。</summary>
+        /// <summary>保留场景独立碰撞体的原始设置，只关掉角色碰撞体的「自动吸附新动骨」，返回改动的碰撞体个数。</summary>
         internal static int DisableAutoAttachNewBones()
         {
             int n = 0;
@@ -40,6 +40,10 @@ namespace KKPEHeightLock
                         pc = pc.GetType().GetProperty("Value").GetValue(pc, null);
                     if (pc == null) continue;
 
+                    // Independent items (e.g. J694) must register body bones created by ChangeChara.
+                    // Only character-owned editors are subject to the hair protection workaround.
+                    var component = pc as UnityEngine.Component;
+                    if (!component || !component.GetComponentInParent<ChaControl>()) continue;
                     var ed = fEditor.GetValue(pc);
                     if (ed == null) continue;
 

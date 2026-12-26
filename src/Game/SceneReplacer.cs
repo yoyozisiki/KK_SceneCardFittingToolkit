@@ -40,8 +40,9 @@ namespace KKPEHeightLock
             _scheduled = false;
             var chars = _pendingCharacters;
             _pendingCharacters = null;
-            // 这 30 帧内可能已用 O/P 切到另一张卡。
-            if (!SceneSaver.IsShortcutScene) ReplaceCharacters(chars);
+            // 这 30 帧内可能已用播放器或预览切到另一张卡。
+            if (SceneSaver.Origin == SceneLoadOrigin.Panel && !StudioSaveLoadApi.LoadInProgress)
+                ReplaceCharacters(chars);
         }
 
         public static void ReplaceAllCharacters()
@@ -88,6 +89,7 @@ namespace KKPEHeightLock
 
                         KKPEHeightLockPlugin.Log.LogMessage($"SceneReplacer: replacing {(oci.sex == 1 ? "female" : "male")} character with {path}");
                         oci.ChangeChara(path);
+                        HeightLockPatches.TrackReplacement(oci);
                         replaced++;
                     }
                 }

@@ -219,11 +219,11 @@ public static partial class ConfigPanel
             GUILayout.Label(ScenePlayerModule.TimelineLabel(), GUI.skin.textField, GUILayout.ExpandWidth(true), GUILayout.MaxWidth(280), GUILayout.Height(32));
             GUILayout.EndHorizontal();
 
-            // 服装:预设套装(校服1/校服2/体操/泳装/社团/便服/睡衣),当前选中高亮
             DrawSectionBox(L10n.T("服装预设"), new Color(0.60f, 0.25f, 0.35f, 0.8f), new Color(0.85f, 0.40f, 0.50f, 0.95f));
             var editChara = ScenePlayerModule.CurrentEditChar();
             int curCoord = ScenePlayerModule.GetCoordinateType(editChara);
-            string[] coordNames = { L10n.T("校服1"), L10n.T("校服2"), L10n.T("体操"), L10n.T("泳装"), L10n.T("社团"), L10n.T("便服"), L10n.T("睡衣") };
+            string[] coordNames = new string[7];
+            for (int i = 0; i < coordNames.Length; i++) coordNames[i] = OutfitCatalog.OutfitName(i);
             // 每行 4 个套装按钮(避免一行 7 个超宽出水平滚动条)
             const int coordPerRow = 4;
             for (int ci = 0; ci < coordNames.Length; ci++)
@@ -271,7 +271,7 @@ public static partial class ConfigPanel
 
             // --- 场景替换设置 ---
             DrawSectionBox(L10n.T("场景替换角色"), new Color(0.15f, 0.50f, 0.45f, 0.8f), new Color(0.30f, 0.75f, 0.60f, 0.95f));
-            Cfg.AutoReplaceOnLoad.Value = GUILayout.Toggle(Cfg.AutoReplaceOnLoad.Value, L10n.T("加载场景后自动替换"));
+            Cfg.AutoReplaceOnLoad.Value = GUILayout.Toggle(Cfg.AutoReplaceOnLoad.Value, L10n.T("播放器面板读卡后自动替换"));
             Cfg.ReplaceFemaleOnLoad.Value = GUILayout.Toggle(Cfg.ReplaceFemaleOnLoad.Value, L10n.T("替换女角色"));
             Cfg.ReplaceMaleOnLoad.Value = GUILayout.Toggle(Cfg.ReplaceMaleOnLoad.Value, L10n.T("替换男角色"));
             Cfg.PreservePoseOnReplace.Value = GUILayout.Toggle(Cfg.PreservePoseOnReplace.Value, L10n.T("替换后保留原姿势"));
@@ -305,8 +305,8 @@ public static partial class ConfigPanel
             // 画面效果 → 泛光：相机上的 Bloom 后处理，一键停掉
             if (GUILayout.Button(L10n.T("一键去泛光"), GUILayout.Height(36)))
                 SceneTools.RemoveBloom();
-            Cfg.AutoRemoveSpheres.Value = GUILayout.Toggle(Cfg.AutoRemoveSpheres.Value, L10n.T("加载场景时自动去无用球体"));
-            Cfg.AutoDecensor.Value = GUILayout.Toggle(Cfg.AutoDecensor.Value, L10n.T("加载场景时自动去马赛克"));
+            Cfg.AutoRemoveSpheres.Value = GUILayout.Toggle(Cfg.AutoRemoveSpheres.Value, L10n.T("播放器面板读卡后自动去无用球体"));
+            Cfg.AutoDecensor.Value = GUILayout.Toggle(Cfg.AutoDecensor.Value, L10n.T("播放器面板读卡后自动去马赛克"));
 
             GUILayout.Space(8);
 

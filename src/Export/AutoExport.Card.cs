@@ -64,21 +64,12 @@ namespace KKPEHeightLock
         internal static IEnumerator LoadScene(string path, Action<bool> done)
         {
             done(false);
-            Studio.Studio studio = null;
-            try { studio = UnityEngine.Object.FindObjectOfType<Studio.Studio>(); }
-            catch (Exception) { }
-            if (studio == null)
-            {
-                Log("找不到 Studio 实例");
-                yield break;
-            }
-
             // 换场景前先把动画停掉：Timeline 一直跑会占着主线程，加载协程容易卡住
             ScenePlayerModule.TimelinePause();
 
-            IEnumerator inner = null;
-            try { inner = studio.LoadSceneCoroutine(path); }
-            catch (Exception e) { Log("LoadSceneCoroutine 异常：" + e.Message); }
+            IEnumerator inner;
+            try { inner = ScenePlayerModule.BeginLoad(path, SceneLoadOrigin.Pipeline); }
+            catch (Exception e) { Log("启动场景加载失败：" + e.Message); yield break; }
 
             bool failed = false;
             if (inner != null)
@@ -98,11 +89,6 @@ namespace KKPEHeightLock
                     if (!moved) break;
                     yield return inner.Current;
                 }
-            }
-            else
-            {
-                try { studio.LoadScene(path); }
-                catch (Exception e) { Log("LoadScene 异常：" + e.Message); failed = true; }
             }
 
             if (!failed)

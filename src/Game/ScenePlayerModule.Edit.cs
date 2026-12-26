@@ -25,14 +25,13 @@ namespace KKPEHeightLock
             catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning(e.ToString()); }
         }
 
-        /// <summary>切换预设套装(CoordinateType:0校服1 1校服2 2体操 3泳装 4社团 5便服 6睡衣)。</summary>
+        /// <summary>按 OutfitCatalog 的槽位切换预设套装。</summary>
         public static void SetCoordinateType(Studio.OCIChar chara, int type)
         {
             try
             {
                 if (chara == null || chara.charInfo == null) return;
-                var ct = (ChaFileDefine.CoordinateType)type;
-                chara.charInfo.ChangeCoordinateTypeAndReload(ct);
+                chara.SetCoordinateInfo((ChaFileDefine.CoordinateType)type, true);
             }
             catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning(e.ToString()); }
         }

@@ -63,12 +63,17 @@ namespace KKPEHeightLock
             Material skin = null;
             if (ci.rendBody != null)
                 foreach (var m in ci.rendBody.sharedMaterials)
-                    if (m != null && SkinMaterialCache.SkinBase(m.name) == "cf_m_body"
-                        && m.shader?.name == "KKLT/Skin") { skin = m; break; }
-            Shader shader = skin != null ? skin.shader : Shader.Find("KKLT/Skin") ?? MaterialEditorBridge.FindShader("KKLT/Skin");
-            if (shader == null || shader.name != "KKLT/Skin")
+                {
+                    // 全局皮肤已应用到身体。只跟随主材质，忽略 MaterialEditor 的叠加层。
+                    if (m == null || m.shader == null || m.shader.name == "Hidden/InternalErrorShader"
+                        || m.name.IndexOf(".MECopy", StringComparison.OrdinalIgnoreCase) >= 0
+                        || SkinMaterialCache.SkinBase(m.name) != "cf_m_body") continue;
+                    skin = m;
+                    break;
+                }
+            if (skin == null)
             {
-                AutoExport.Log("[鞋腿] 未找到 KKLT/Skin，保留原材质");
+                AutoExport.Log("[鞋腿] 未找到有效的身体主材质，保留原材质");
                 return;
             }
             var names = ClothesCatalog.Names;
@@ -99,11 +104,6 @@ namespace KKPEHeightLock
                             }
                         }
                         if (!leg && !overlay) continue;
-                        if (overlay && skin == null)
-                        {
-                            AutoExport.Log($"[鞋腿] {slot}/{r.name} 缺少身体 KKLT/Skin，保留原材质");
-                            continue;
-                        }
                         // CopyChaBodyMat 监听腿片主贴图并调用 SetBodyBaseMaterial，须先同步它的来源。
                         if (overlay && mats[j].name.StartsWith("DoNot", StringComparison.OrdinalIgnoreCase))
                         {
@@ -116,10 +116,10 @@ namespace KKPEHeightLock
                         }
                         Material target = r.materials[j];
                         var tex = overlay ? null : GetTex(target, "_MainTex");
-                        target.shader = shader;
-                        if (skin != null) target.CopyPropertiesFromMaterial(skin);
+                        target.shader = skin.shader;
+                        target.CopyPropertiesFromMaterial(skin);
                         if (tex != null) SetTexBoth(target, "MainTex", tex);
-                        AutoExport.Log($"[鞋腿] {names[i]}/{r.name}/{target.name} → KKLT/Skin");
+                        AutoExport.Log($"[鞋腿] {names[i]}/{r.name}/{target.name} → {skin.shader.name}");
                     }
                 }
             }

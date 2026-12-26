@@ -63,8 +63,10 @@ namespace KKPEHeightLock
             catch (Exception) { }
             return true;
         }
-        internal static IEnumerator ReplaceFemale(ExportOptions o, string scenePath)
+        internal static IEnumerator ReplaceFemale(CardContext context)
         {
+            var o = context.Options;
+            string scenePath = context.ScenePath;
             // 必须在换人之前：KKPE 开着「Enable New Dynamic Bones」时，角色重建后的新动骨
             // 会被自动加进碰撞体影响列表 → 饰品头发被吸走。
             try { ColliderBindingFix.DisableAutoAttachNewBones(); }
@@ -209,6 +211,8 @@ namespace KKPEHeightLock
                 }
                 for (int f = 0; f < 2; f++) yield return null;
             }
+
+            if (swapped.Count == 1 && slots.Count == 1) context.SingleReplacement = swapped[0];
 
             // 身材落定之后再记身高基准（骨架刚重建完读到的不是最终值）
             if (o.LockHeight)
