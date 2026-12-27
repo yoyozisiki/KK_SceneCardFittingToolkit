@@ -119,7 +119,7 @@
   <!-- ========================================================== 构建后部署
        dotnet build 一跑完就把 dll 铺到两处：游戏插件目录 + 仓库里的 output/。
          · 只编译不部署：dotnet build -p:SkipDeploy=true
-         · 目标目录不存在只提示、不报错（换机器 / CI 也能编）
+         · 自动创建 output 插件目录，已有安装包随编译更新
          · 游戏在运行、dll 被占用时只警告，不影响编译结果 -->
   <PropertyGroup>
     <DeployFileName>kk_scenecardfittingtoolkit.dll</DeployFileName>
@@ -143,19 +143,14 @@
     <Warning Condition="!Exists('$(DeployGameDir)')"
              Text="[部署] 跳过：游戏插件目录不存在（$(DeployGameDir)）" />
 
-    <Copy SourceFiles="$(TargetPath)"
-          DestinationFiles="$(DeployOutputDir)\$(DeployFileName)"
-          SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue"
-          Condition="Exists('$(DeployOutputDir)')" />
-    <Message Importance="high" Condition="Exists('$(DeployOutputDir)')"
-             Text="  [部署] output     → $(DeployOutputDir)\$(DeployFileName)" />
-    <Warning Condition="!Exists('$(DeployOutputDir)')"
-             Text="[部署] 跳过：output 目录不存在（$(DeployOutputDir)）" />
+    <MakeDir Directories="$(DeployOutputDir)" />
+    <Copy SourceFiles="$(TargetPath)" DestinationFiles="$(DeployOutputDir)\$(DeployFileName)" />
+    <Message Importance="high" Text="  [部署] output → $(DeployOutputDir)\$(DeployFileName)" />
   </Target>
 
   <!-- 外部监控脚本随插件一起部署：plugin 目录下 kk_scenecardfittingtoolkit_watch/。
        点开始导出时插件会自己拉起这里面的 export_watch.py。 -->
-  <Target Name="DeployWatch" AfterTargets="Build" Condition="'$(SkipDeploy)' != 'true'">
+  <Target Name="DeployWatch" AfterTargets="DeployPlugin" Condition="'$(SkipDeploy)' != 'true'">
     <Copy SourceFiles="@(WatchFiles)"
           DestinationFiles="@(WatchFiles->'$(DeployGameDir)\$(WatchDirName)\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" ContinueOnError="WarnAndContinue"
@@ -168,4 +163,8 @@
              Text="  [部署] 监控脚本 → $(DeployGameDir)\$(WatchDirName)" />
   </Target>
 
+  <Target Name="RefreshOutputPackage" AfterTargets="DeployWatch"
+          Condition="'$(SkipDeploy)' != 'true' and '$(OS)' == 'Windows_NT'">
+    <Exec Command="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Update-Output.ps1&quot; -PluginDir &quot;$(DeployOutputDir)&quot;" />
+  </Target>
 </Project>

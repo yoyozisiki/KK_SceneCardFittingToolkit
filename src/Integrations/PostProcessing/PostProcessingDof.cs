@@ -12,6 +12,28 @@ namespace KKPEHeightLock
             "DOFenable", "DOFaperture", "DOFfocall", "DOFfocusd", "DOFmaxblur", "DOFautofocus", "DOFAFmode"
         };
 
+        // PPE 的 SelectedChara 模式在目标销毁后会一直沿用上一张卡的焦距。
+        // 仅在该插件计算焦距期间借用当前镜头目标，不写配置或改变工作区选择。
+        [HarmonyLib.HarmonyPatch]
+        internal static class ShortcutFocus
+        {
+            private static readonly Type Plugin = HarmonyLib.AccessTools.TypeByName("PostProcessingEffectsV3.PostProcessingEffectsV3");
+            static bool Prepare() => Plugin != null && HarmonyLib.AccessTools.Field(Plugin, "charapos") != null &&
+                HarmonyLib.AccessTools.Field(Plugin, "camtarget") != null;
+            static MethodBase TargetMethod() => HarmonyLib.AccessTools.Method(Plugin, "Update");
+
+            static void Prefix(ref UnityEngine.Transform ___charapos, UnityEngine.GameObject ___camtarget, out bool __state)
+            {
+                __state = SceneSaver.Origin == SceneLoadOrigin.Shortcut && !___charapos && ___camtarget;
+                if (__state) ___charapos = ___camtarget.transform;
+            }
+
+            static void Postfix(ref UnityEngine.Transform ___charapos, UnityEngine.GameObject ___camtarget, bool __state)
+            {
+                if (__state && ___camtarget && ___charapos == ___camtarget.transform) ___charapos = null;
+            }
+        }
+
         internal struct Snapshot
         {
             internal List<Action> Restore;

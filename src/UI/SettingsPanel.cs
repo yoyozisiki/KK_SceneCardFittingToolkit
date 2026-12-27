@@ -345,6 +345,13 @@ namespace KKPEHeightLock
             HLine();
 
             GUILayout.BeginHorizontal();
+            Cfg.ExportRemoveBlur.Value = GUILayout.Toggle(
+                Cfg.ExportRemoveBlur.Value, L10n.T("  去景深和运动模糊"), _toggle,
+                GUILayout.Width(190), GUILayout.Height(28));
+            GUILayout.Label(L10n.T("工具箱读卡、预览、导出时生效，保留泛光"), _labelSm, GUILayout.Height(28));
+            GUILayout.EndHorizontal();
+
+            GUILayout.BeginHorizontal();
             Cfg.ExportRemoveBloom.Value = GUILayout.Toggle(
                 Cfg.ExportRemoveBloom.Value, L10n.T("  去泛光(画面效果)"), _toggle,
                 GUILayout.Width(190), GUILayout.Height(28));

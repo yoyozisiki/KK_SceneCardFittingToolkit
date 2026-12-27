@@ -10,6 +10,8 @@ The sole entry point for creating scene card sets, integrating the functionality
 
 The toolkit corrects unambiguous uncensor GUID casing in memory when loading scenes. A male character with BP target constraints and no explicit selection uses BP SoS if installed. Native Studio loads are unaffected.
 
+For a female BP entry target, missing `bp.profundis_nt` uses installed `BP.profundis`. Missing `bp.sac_innie`, `bp.sac_innie_nt` and `bp.sac_clit2` use installed `BP.innie`. A replacement with no body selection inherits the scene BP body. Substitutions can change appearance.
+
 1. Global skin applies the template’s Material Editor edits to the existing body and face materials, including edited textures.
 2. Removes mosaic, guide spheres, guide shadows, and static text overlays from scene cards
 3. Selects the primary character card and secondary preset character card; if a scene card displays multiple female characters, the primary character card takes precedence for replacement; if not specified, the secondary preset character card is selected
@@ -37,6 +39,8 @@ The export window has tabs for scenes, characters, global skin, export settings 
 2. Ctrl+Y to back up and overwrite the current scene card
 3. Esc to pause or resume export
 4. Ctrl+Left Click to select all scene cards and character card folders
+
+Clear removes all checks across folders and search results in the scene list or secondary character picker. It keeps the current folder, main character and last export queue.
 
 ### Host Program
 

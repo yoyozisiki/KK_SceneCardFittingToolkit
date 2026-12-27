@@ -175,6 +175,8 @@ namespace KKPEHeightLock
                 {
                     var oci = slot.Oci;
                     var sceneBody = BodySnap.Capture(oci);
+                    context.RestoreBpLinks += BpAutoTarget.CaptureLinks(oci);
+                    SceneUncensorFix.BeforeReplacement(oci);
                     oci.ChangeChara(card);
                     // 换人后 KKS 有时不会应用卡里的 addMove（每件饰品的位置/旋转/缩放），
                     // 饰品会全贴在父节点原点 → 头发糊在脸上，这里按卡重写一遍。

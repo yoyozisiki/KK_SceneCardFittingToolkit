@@ -26,6 +26,7 @@ namespace KKPEHeightLock
         internal bool ClampLight;
         internal bool DidReplace;
         internal Studio.OCIChar SingleReplacement;
+        internal Action RestoreBpLinks;
 
         /// <summary>场景刚读完时拍的景深快照：换人/驱动时间轴会让焦距跟着 FOV 变。</summary>
         internal PostProcessingDof.Snapshot Dof;

@@ -42,7 +42,8 @@ O/P 在切换前暂停旧时间轴。Update 逐条执行排队的切卡指令。
 
 - [解码器修正](../src/Integrations/BetterPenetration/SceneUncensorFix.cs) 使用工具箱发起的一次性场景路径，在 SceneInfo.Load 完成后、Studio 构建角色前处理内存中的 Uncensor Selector v2 数据。原生读卡入口清除待处理路径。NodesConstraints 的 childObjectIndex 依全部对象的 dicKey 排序，必须包含文件夹和嵌套对象。用原始 #33、#34、#34 Ver.2 验证，再原生重载同一文件检查隔离。
 
-- [BP 换人定位](../src/Integrations/BetterPenetration/BpAutoTarget.Pair.cs) 只在预览或导出成功替换唯一女角色后运行。H Anim#63 的男角色启用了第一种自动定位模式，入口与终点却共用 `dane`。若缺少目标骨，且角色指定的旧 `bp.sac_*` 模型不存在或未指定模型，当前场景可使用已安装的 `BP.innie`。等 BP 重建完成并确认两个新约束都指向替换角色后，才清除旧的两条定位。原生加载不走此流程。回归时检查换人后入口和终点分别跟随 `cf_J_Vagina_root` 与 `cf_j_waist01`，重新原生读卡后两者仍跟随 `dane`。
+- [女体兼容](../src/Integrations/BetterPenetration/SceneUncensorFix.cs) 按场景对象索引找出 `cf_J_Vagina_root` 指向 `k_f_dan_entry` 的女角色，包括可由时间轴启用的约束。缺失的已知型号仅在本机有兼容模型时替换。换人时先记录当前控制器和原始约束，模型重建前为未指定型号的女卡沿用场景 BP 型号。在首次应用姿态前将原约束关联到唯一的新目标骨，保留 Timeline 用来控制开关的对象引用。回归时检查 2023_0524_1805 第 0 秒开启、第 3 秒关闭、回到开头重新开启。
+- [BP 换人定位](../src/Integrations/BetterPenetration/BpAutoTarget.Pair.cs) 中的 RepairPair 只在预览或导出成功替换唯一女角色后运行。H Anim#63 的男角色启用了第一种自动定位模式，入口与终点却共用 `dane`。若缺少目标骨，且角色指定的旧 `bp.sac_*` 模型不存在或未指定模型，当前场景可使用已安装的 `BP.innie`。等 BP 重建完成并确认两个新约束都指向替换角色后，才清除旧的两条定位。原生加载不走此流程。回归时检查换人后入口和终点分别跟随 `cf_J_Vagina_root` 与 `cf_j_waist01`，重新原生读卡后两者仍跟随 `dane`。
 - [SkinMaterialCache](../src/Export/SkinMaterialCache.cs) 将模板卡的 MaterialEditor 编辑缓存到游戏的 `BepInEx/config/SkinCache/`。读取模板和应用皮肤时使用 `sharedMaterials`，保留角色的 `customMatBody` 引用。首次应用和补写都不重载角色。缓存第 14 版区分未指定渲染队列和显式指定 0。回归时在 Yuiri 第 5 套服装上切换上衣状态，确认换肤后身体材质的 `_alpha_a / _alpha_b` 随穿着、半脱、脱下和穿回依次变为 `1/1、0/1、0/0、1/1`。
 - [HideRules](../src/Core/HideRules.cs) 读取 `BepInEx/config/kk_scenecardfittingtoolkit_hide_rules.ini`。道具只隐藏，保留场景对象。スフィア(通常) 和 スフィア(影) 分别按完整节点名匹配去码和辅助球规则。排查误判查看同目录的 `kk_scenecardfittingtoolkit_hide.log`。
 - LateUpdate 执行时间轴暂停控制、身体锁定和外部命令轮询。OnGUI 先绘制淡入淡出黑场，再判断是否隐藏插件界面。ReShade 预设由插件只读检查。

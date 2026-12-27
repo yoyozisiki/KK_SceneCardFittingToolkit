@@ -48,7 +48,11 @@ namespace KKPEHeightLock
             if (GUILayout.Button(L10n.T("全选"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
                 ChangeSceneScope(true);
             if (GUILayout.Button(L10n.T("清空"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
-                ChangeSceneScope(false);
+            {
+                SceneCatalog.SetAll(false);
+                _selectedPath = "";
+                SaveViewState();
+            }
             if (GUILayout.Button(L10n.T("反选"), _btn, GUILayout.Width(64), GUILayout.Height(24)))
                 ChangeSceneScope(null);
             if (GUILayout.Button(L10n.T("上次勾选"), _btn, GUILayout.Width(84), GUILayout.Height(24)))

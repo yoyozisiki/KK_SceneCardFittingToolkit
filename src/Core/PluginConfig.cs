@@ -101,6 +101,7 @@ namespace KKPEHeightLock
         /// <summary>参与放大的骨骼关键字（逗号分隔）。</summary>
         internal static ConfigEntry<string> ExportSkirtColliderBones;
         /// <summary>导出前关掉工作室的泛光（System → 画面效果 → 泛光）。</summary>
+        internal static ConfigEntry<bool> ExportRemoveBlur;
         internal static ConfigEntry<bool> ExportRemoveBloom;
 
         private static ManualLogSource _log;
@@ -241,6 +242,8 @@ namespace KKPEHeightLock
                 "导出前去掉场景里的马赛克/圣光材质。");
             ExportRemoveSpheres = config.Bind("AutoExport", "RemoveSpheres", true,
                 "导出前隐藏场景里的无用辅助球。");
+            ExportRemoveBlur = config.Bind("AutoExport", "RemoveCameraBlur", false,
+                "工具箱读卡、预览和导出时关闭相机景深和运动模糊。保留泛光及其他效果。");
             ExportRemoveBloom = config.Bind("AutoExport", "RemoveBloom", false,
                 "导出前关掉工作室的「System → 画面效果 → 泛光」(Bloom)。\n"
                 + "泛光是挂在相机上的后处理，插件会把它整个停用并清零强度；"

@@ -108,7 +108,11 @@ namespace KKPEHeightLock
                 if (GUILayout.Button(L10n.T("完成"), stBtn, GUILayout.Width(80), GUILayout.Height(26)))
                     _cardPickerVisible = false;
                 if (GUILayout.Button(L10n.T("全选"), stBtn, GUILayout.Width(70), GUILayout.Height(26))) ChangeCardScope(true);
-                if (GUILayout.Button(L10n.T("清空"), stBtn, GUILayout.Width(70), GUILayout.Height(26))) ChangeCardScope(false);
+                if (GUILayout.Button(L10n.T("清空"), stBtn, GUILayout.Width(70), GUILayout.Height(26)))
+                {
+                    CardPool.ClearSubs();
+                    _statCache.Clear();
+                }
                 if (GUILayout.Button(L10n.T("反选"), stBtn, GUILayout.Width(70), GUILayout.Height(26))) ChangeCardScope(null);
                 GUILayout.Label(L10n.T("已选 ") + CardPool.Count, stBold, GUILayout.ExpandWidth(true));
             }

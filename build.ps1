@@ -29,8 +29,13 @@ $proj = Join-Path $root 'KK_SceneCardFittingToolkit.csproj'
 $built = Join-Path $root 'bin\KK_SceneCardFittingToolkit.dll'
 
 $dotnet = 'dotnet'
-$pinned = Join-Path $root '.dotnet\dotnet.exe'
-if (Test-Path $pinned) { $dotnet = $pinned }
+foreach ($relative in '.dotnet\dotnet.exe', '..\..\..\dotnet8\dotnet.exe') {
+    $candidate = Join-Path $root $relative
+    if (Test-Path -LiteralPath $candidate -PathType Leaf) {
+        $dotnet = $candidate
+        break
+    }
+}
 
 $buildArgs = @('build', $proj, '-c', 'Release', '--nologo')
 if ($Rebuild) { $buildArgs += '-t:Rebuild' }
@@ -65,7 +70,7 @@ if (-not (Test-Path $built)) {
     exit 1
 }
 
-$srcHash = (Get-FileHash $built -Algorithm MD5).Hash
+$srcHash = (Get-FileHash $built -Algorithm SHA256).Hash
 $srcTime = (Get-Item $built).LastWriteTime
 
 Write-Host ''
@@ -78,7 +83,7 @@ foreach ($t in $targets) {
         $bad++
         continue
     }
-    $same = (Get-FileHash $t.Path -Algorithm MD5).Hash -eq $srcHash
+    $same = (Get-FileHash $t.Path -Algorithm SHA256).Hash -eq $srcHash
     if ($same) {
         Write-Host ("  [{0}] 已同步 → {1}" -f $t.Name, $t.Path) -ForegroundColor Green
     } else {

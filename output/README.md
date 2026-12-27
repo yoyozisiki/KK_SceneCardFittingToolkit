@@ -1,6 +1,10 @@
-# Scene Card Fitting Toolkit 3.5.2
+# Scene Card Fitting Toolkit 3.6.0
 
 O/P 连续按键会按顺序逐张切换，非导出时 Esc 取消尚未执行的切换。工具箱读卡时自动修正解码器 GUID 大小写。男角色未指定解码器且自身有 BP 定位约束时使用已安装的 BP SoS。全局换肤后服装遮罩跟随穿脱状态。安装包不含 BP 模型。
+
+当定位约束需要 BP 目标骨时，缺失的 bp.sac_innie、bp.sac_innie_nt 和 bp.sac_clit2 可使用 BP.innie，缺失的 bp.profundis_nt 可使用 BP.profundis。换入女卡未指定型号时沿用场景的 BP 女体。兼容型号可能与原作外观不同。
+
+未指定女体的换入卡可继承场景实际加载的 BP 型号，包括已安装的 SAC 和 NT 变体。场景或次卡列表中的“清空”会清除该列表所有目录的勾选。
 
 原生读卡不受影响，身高锁仅作用于替换的女角色。社团服装使用第 6 号槽。H Anim#63 换人时若缺少定位骨骼，工具箱可使用本机已安装的 BP.innie 模型恢复自动定位。安装包不含该模型。
 

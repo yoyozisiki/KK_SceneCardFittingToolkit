@@ -40,16 +40,4 @@ if ($LegacyPlugins) {
 $items | Set-Content -Encoding ASCII "$dest\payload.sha256"
 Write-Host "Published $($items.Count) files."
 
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = Join-Path $dest 'SceneCardFittingToolkit.zip'
-$temp = "$zip.tmp"
-$archive = [IO.Compression.ZipFile]::Open($temp, 'Create')
-try {
-    $paths = @('run.bat','install.ps1','payload.sha256','README.md') + @($items | ForEach-Object { $_.Substring(66) })
-    $paths += '安装说明.txt'
-    foreach ($file in $paths) {
-        [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, "$dest\$file", $file.Replace('\','/')) | Out-Null
-    }
-} finally { $archive.Dispose() }
-Move-Item -LiteralPath $temp -Destination $zip -Force
-Write-Host "Created $zip"
+& "$PSScriptRoot\Update-Output.ps1" -PluginDir "$dest\BepInEx\plugins"

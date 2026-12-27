@@ -94,6 +94,8 @@ namespace KKPEHeightLock
                 { "腿部碰撞体", "Leg colliders" },
                 { "裙子/腿穿模", "Skirt / leg clipping" },
                 { "半径，1 = 不处理", "radius, 1 = off" },
+                { "  去景深和运动模糊", "  Disable camera blur" },
+                { "工具箱读卡、预览、导出时生效，保留泛光", "Toolkit loads, previews and exports. Keeps bloom." },
                 { "  去泛光(画面效果)", "  Remove bloom" },
                 { "一键去泛光", "Remove bloom" },
                 { "关掉相机上的 Bloom 后处理，会明显影响观感", "Disables the camera Bloom effect (changes the look)" },

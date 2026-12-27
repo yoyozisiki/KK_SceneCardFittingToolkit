@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.5.2";
+        public const string Version = "3.6.0";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -65,6 +65,7 @@ namespace KKPEHeightLock
             TryPatch(harmony, typeof(BodyPreservePatches), "换人保留体型");
             TryPatch(harmony, typeof(ScenePathPatches), "场景卡路径记录");
             TryPatch(harmony, typeof(SceneUncensorFix), "场景解码器");
+            TryPatch(harmony, typeof(SceneUncensorFix.ReplacementBody), "换人女体兼容");
             TryPatch(harmony, typeof(FemaleListFilter), "工作室女卡列表");
             TryPatch(harmony, typeof(ScenePlayerModule.TrackEvents), "时间轴加载通知");
             GameSaveSuppress.Install(harmony);
@@ -87,6 +88,8 @@ namespace KKPEHeightLock
         private void Start()
         {
             MaterialDialog.Install(new Harmony(GUID));
+            // PPE 在本插件 Awake 之后加载。
+            TryPatch(new Harmony(GUID), typeof(PostProcessingDof.ShortcutFocus), "O/P 自动对焦");
             StudioSaveLoadApi.SceneLoad += OnSceneLoad;
             // 同一个事件也用来判断「Studio 启动完成」：订阅要早，否则会漏掉默认场景那次
             AutoExport.HookSceneLoadEvent();
@@ -98,6 +101,7 @@ namespace KKPEHeightLock
         private void OnDestroy()
         {
             StudioSaveLoadApi.SceneLoad -= OnSceneLoad;
+            CameraBlur.Restore();
             ConfigPanel.Dispose();
         }
 
@@ -132,6 +136,7 @@ namespace KKPEHeightLock
         private void LateUpdate()
         {
             // VideoExport 的限长参数全是私有字段，这里定期兜底找它的实例
+            CameraBlur.Tick();
             AutoExport.TickVideoExport();
             // 加载场景期间把时间轴按住：它一开播就暂停，最多走一两帧
             AutoExport.TickTimelineHold();
@@ -156,7 +161,11 @@ namespace KKPEHeightLock
             if (args.Operation == SceneOperationKind.Clear) SceneSaver.ClearCurrent();
             if (args.Operation == SceneOperationKind.Import) { ScenePlayerModule.ResetShortcuts(); return; }
             if (args.Operation == SceneOperationKind.Load)
+            {
                 ScenePlayerModule.StudioLoaded();
+                if (SceneSaver.Origin == SceneLoadOrigin.Shortcut)
+                    StartCoroutine(BpAutoTarget.RefreshSharedTargets());
+            }
 
             HeightLockPatches.OnSceneLoaded();
             AutoExport.BodySnap.ClearLocks();

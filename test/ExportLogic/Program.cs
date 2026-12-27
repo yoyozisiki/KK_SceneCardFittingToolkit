@@ -18,7 +18,19 @@ namespace KKPEHeightLock
         static void CheckUncensorGuid()
         {
             var ids = new Dictionary<string, int> { { "BP.profundis", 1 }, { "BP_SoS", 2 } };
+            Check(UncensorGuid.BodyForTarget(ids, "bp.sac_innie") == null, "missing substitute");
+            ids.Add("BP.innie", 3);
+            foreach (string id in new[] { "bp.sac_innie", "bp.sac_innie_nt", "BP.SAC_CLIT2" })
+                Check(UncensorGuid.BodyForTarget(ids, id) == "BP.innie", "legacy body " + id);
+            Check(UncensorGuid.BodyForTarget(ids, "bp.profundis_nt") == "BP.profundis", "legacy profundis");
+            Check(UncensorGuid.BodyForTarget(ids, null, "BP.profundis") == "BP.profundis", "inherit scene body");
+            Check(UncensorGuid.BodyForTarget(ids, "Other", "BP.profundis") == null, "keep unrelated body");
+            ids.Add("bp.sac_innie", 4);
+            Check(UncensorGuid.BodyForTarget(ids, "bp.sac_innie") == null, "keep installed body");
             Check(UncensorGuid.Correction(ids, "BodyGUID", "bp.profundis", false) == "BP.profundis", "body case");
+            ids.Add("BP.SAC_Dong", 5);
+            Check(UncensorGuid.Correction(ids, "PenisGUID", "BP.SAC.Dong", true) == "BP.SAC_Dong", "BP SAC target");
+            Check(UncensorGuid.Correction(ids, "PenisGUID", "BP.SAC.Dong", false) == null, "no SAC target");
             Check(UncensorGuid.Correction(ids, "PenisGUID", "bp_sos", false) == "BP_SoS", "male case");
             Check(UncensorGuid.Correction(ids, "PenisGUID", null, true) == "BP_SoS", "BP default");
             Check(UncensorGuid.Correction(ids, "PenisGUID", null, false) == null, "no BP target");

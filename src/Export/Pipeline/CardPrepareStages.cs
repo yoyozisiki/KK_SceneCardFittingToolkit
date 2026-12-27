@@ -120,6 +120,7 @@ namespace KKPEHeightLock
         {
             if (!c.DidReplace) yield break;
 
+            c.RestoreBpLinks?.Invoke();
             AutoExport.SetPhase("应用时间轴姿态…");
             AutoExport.HoldTimeline = false;
             ScenePlayerModule.TimelineSeek(0f);
@@ -330,6 +331,11 @@ namespace KKPEHeightLock
                 for (int f = 0; f < 4; f++) yield return null;
             }
 
+            if (o.PreviewOnly && c.DidReplace)
+            {
+                var refresh = BpAutoTarget.RefreshSharedTargets();
+                while (refresh.MoveNext()) yield return refresh.Current;
+            }
             if (c.ClampLight) SceneTools.ApplyLightLimits(o);
             try { SceneTools.ApplyOutfitMaterials(o); }
             catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }

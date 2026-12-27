@@ -22,6 +22,7 @@ namespace KKPEHeightLock
         {
             ScenePlayerModule.ResetShortcuts();
             _revision++;
+            CameraBlur.Restore();
             CurrentPath = null;
             Origin = SceneLoadOrigin.Studio;
         }
@@ -30,6 +31,7 @@ namespace KKPEHeightLock
         internal static float SuppressGameSaveUntil;
         internal static bool Saving { get; private set; }
         private static int _revision;
+        internal static int Revision => _revision;
 
         internal static void NoteLoaded(string path)
         {
@@ -38,6 +40,7 @@ namespace KKPEHeightLock
             {
                 if (!File.Exists(path)) return;
                 _revision++;
+                CameraBlur.Restore();
                 CurrentPath = Path.GetFullPath(path);
                 Origin = ScenePlayerModule.StartingLoad;
                 if (Origin == SceneLoadOrigin.Studio || Origin == SceneLoadOrigin.Pipeline) ScenePlayerModule.ResetShortcuts();

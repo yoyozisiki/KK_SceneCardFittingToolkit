@@ -102,6 +102,9 @@ namespace KKPEHeightLock
                         // 道具编号精确命中的（14:1002）仍然无条件算。
                         bool byId = IsSphereItemInfo(item);
                         bool byLabel = HideRules.IsSphereName(item.treeNodeObject?.textName?.Trim());
+                        // OBJ 导入器复用球体渲染器名，不能据此推断实际网格。
+                        if (!byId && !byLabel && item.treeNodeObject?.textName?.Trim()
+                            .EndsWith(".obj", StringComparison.OrdinalIgnoreCase) == true) continue;
                         int named = 0, total = 0;
                         string firstHit = null;
                         for (int k = 0; k < rs.Length; k++)
