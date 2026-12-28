@@ -24,3 +24,6 @@ desktop.ini
 
 .workbuddy/
 .local-notice/
+
+# Local release scripts
+/tools/
