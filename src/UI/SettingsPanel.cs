@@ -155,6 +155,9 @@ namespace KKPEHeightLock
                 GUILayout.Width(128), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
+            Cfg.ExportArmCheck.Value = GUILayout.Toggle(Cfg.ExportArmCheck.Value,
+                L10n.T("  女性手臂和手腕翻转校正"), _toggle, GUILayout.Height(28));
+
             Cfg.ExportLockHeight.Value = GUILayout.Toggle(
                 Cfg.ExportLockHeight.Value,
                 L10n.T("  锁定身高 cf_n_height"), _toggle, GUILayout.Width(240), GUILayout.Height(28));

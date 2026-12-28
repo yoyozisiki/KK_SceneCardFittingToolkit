@@ -79,6 +79,7 @@ namespace KKPEHeightLock
         {
             try
             {
+                ArmFit.Forget(__instance);
                 if (StudioSaveLoadApi.LoadInProgress) return;
                 if (!Cfg.Enabled.Value) return;
                 var mode = Cfg.LockMode.Value;

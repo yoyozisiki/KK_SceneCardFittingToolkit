@@ -20,6 +20,7 @@ namespace KKPEHeightLock
             o.ReplaceHidden = Cfg.ExportReplaceHidden.Value;
 
             o.ShapeFromScene = Cfg.ExportShapeFromScene.Value;
+            o.CheckArmFlip = Cfg.ExportArmCheck.Value;
             o.BustFromScene = Cfg.ExportBustFromScene.Value;
             o.BoneFromScene = Cfg.ExportBoneFromScene.Value;
             o.LockHeight = Cfg.ExportLockHeight.Value;

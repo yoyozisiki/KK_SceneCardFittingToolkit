@@ -121,6 +121,14 @@ namespace KKPEHeightLock
             if (!c.DidReplace) yield break;
 
             c.RestoreBpLinks?.Invoke();
+            if (c.Arms.Count > 0)
+            {
+                // Compare rendered bones only after outfit and IK have settled.
+                for (int f = 0; f < 5; f++) yield return null;
+                yield return new WaitForEndOfFrame();
+                foreach (var arm in c.Arms) arm.Check();
+                yield return null;
+            }
             AutoExport.SetPhase("应用时间轴姿态…");
             AutoExport.HoldTimeline = false;
             ScenePlayerModule.TimelineSeek(0f);

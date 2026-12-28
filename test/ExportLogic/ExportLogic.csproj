@@ -12,6 +12,7 @@
     <Reference Include="mscorlib" HintPath="$(Fx)\mscorlib.dll" Private="false" />
     <Reference Include="System" HintPath="$(Fx)\System.dll" Private="false" />
     <Reference Include="System.Core" HintPath="$(Fx)\System.Core.dll" Private="false" />
+    <Compile Include="../../src/Export/ArmFlip.cs" />
     <Compile Include="../../src/Export/CardDistribution.cs" />
     <Compile Include="../../src/Export/RecordingTiming.cs" />
     <Compile Include="../../src/Export/ResumeManifest.cs" />

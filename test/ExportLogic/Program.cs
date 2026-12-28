@@ -81,6 +81,14 @@ namespace KKPEHeightLock
 
         static void Main(string[] args)
         {
+            Check(ArmFlip.Female(1, 1) && !ArmFlip.Female(0, 0) && !ArmFlip.Female(0, 1)
+                && !ArmFlip.Female(1, 0) && !ArmFlip.Female(1, -1), "female only, reject mismatch");
+            Check(ArmFlip.Mismatch(113.8f, 1.4f, 14.9f, 8.3f), "109 female 148 left wrist");
+            Check(ArmFlip.Mismatch(91.5f, 4.2f, 23.0f, 0f), "109 female 1 right wrist without shape sliders");
+            Check(ArmFlip.Mismatch(97, 10, 18, 3), "isolated forearm deviation");
+            Check(!ArmFlip.Mismatch(4, 4, 2, 0) && !ArmFlip.Mismatch(95, 90, 20, 1)
+                && !ArmFlip.Mismatch(90, 8, 83, 4) && !ArmFlip.Mismatch(90, 5, 10, 45),
+                "skip stable, coordinated or changed poses");
             CheckUncensorGuid();
             CheckSceneNavigation();
             var cards = Enumerable.Range(1, 20).Select(i => i.ToString()).ToList();

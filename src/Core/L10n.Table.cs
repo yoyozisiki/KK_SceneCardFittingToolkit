@@ -184,6 +184,7 @@ namespace KKPEHeightLock
                 { "秒（等头发/裙子物理稳定）", "s (hair / skirt physics settle)" },
                 { "体型来源：选中 = 场景原角色，未选中 = 角色卡", "Body source: selected = scene character, unselected = card" },
                 { "  体型滑块", "  Body sliders" },
+            { "  女性手臂和手腕翻转校正", "  Female arm and wrist correction" },
                 { "  乳量+骨骼", "  Bust + bones" },
                 { "  骨架类型", "  Skeleton type" },
                 { "  锁定身高 cf_n_height", "  Lock height cf_n_height" },

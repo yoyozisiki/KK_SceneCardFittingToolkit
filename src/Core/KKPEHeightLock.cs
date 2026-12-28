@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.6.0";
+        public const string Version = "3.6.1";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -100,6 +100,7 @@ namespace KKPEHeightLock
 
         private void OnDestroy()
         {
+            ArmFit.ClearWrists();
             StudioSaveLoadApi.SceneLoad -= OnSceneLoad;
             CameraBlur.Restore();
             ConfigPanel.Dispose();
@@ -108,6 +109,7 @@ namespace KKPEHeightLock
         private void Update()
         {
             // 导出中按 ESC = 暂停 / 继续（ReShade 通路下面板是隐藏的，这是唯一能随时按的刹车）
+            ArmFit.RestoreWrists();
             AutoExport.TickPauseKey();
 
             if (Cfg.ToggleKey.Value.IsDown())
@@ -167,6 +169,7 @@ namespace KKPEHeightLock
                     StartCoroutine(BpAutoTarget.RefreshSharedTargets());
             }
 
+            ArmFit.ClearWrists();
             HeightLockPatches.OnSceneLoaded();
             AutoExport.BodySnap.ClearLocks();
             // 原生面板和 O/P 只记路径。预览、导出由各自的流水线处理。

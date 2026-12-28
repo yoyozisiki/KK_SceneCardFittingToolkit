@@ -63,6 +63,7 @@ namespace KKPEHeightLock
         internal static ConfigEntry<bool> ExportReplaceFemale;
         // 隐藏角色也换卡（关掉只换显示中的，内存省一半以上）
         internal static ConfigEntry<bool> ExportReplaceHidden;
+        internal static ConfigEntry<bool> ExportArmCheck;
         internal static ConfigEntry<bool> ExportShapeFromScene;
         internal static ConfigEntry<bool> ExportBustFromScene;
         internal static ConfigEntry<bool> ExportBoneFromScene;
@@ -229,6 +230,8 @@ namespace KKPEHeightLock
                 + "关掉只换显示中的角色，每次 ChangeChara 会留下一份 ChaFile，内存能省一半以上。");
             ExportReplaceFemale = config.Bind("AutoExport", "ReplaceFemale", true,
                 "导出前把所有 female 替换成上面那张角色卡。");
+            ExportArmCheck = config.Bind("AutoExport", "CheckArmFlip", true,
+                "换人时自动检测并校正女性双侧前臂和手腕的异常扭转，独立于体型滑块。");
             ExportShapeFromScene = config.Bind("AutoExport", "ShapeFromScene", false,
                 "体型 44 个滑块取自场景原角色（关 = 用角色卡自己的）。");
             ExportBustFromScene = config.Bind("AutoExport", "BustFromScene", false,

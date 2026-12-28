@@ -15,6 +15,7 @@ namespace KKPEHeightLock
         {
             public int Key;                 // dicObjectCtrl 的对象编号（运行时 key）
             public Studio.OCIChar Oci;
+            public ArmFit Arms;
             public bool Visible;            // 当前帧是否显示（眼睛图标）
             public bool InTimeline;         // 存在显隐轨道
         }
@@ -155,6 +156,16 @@ namespace KKPEHeightLock
             var cards = new List<BodySnap>();
             int shownIndex = 0;
 
+            // Sample all originals at one rendered frame before any ChangeChara.
+            if (o.CheckArmFlip)
+            {
+                yield return new WaitForEndOfFrame();
+                foreach (var original in slots)
+                    if (original.Visible || o.ReplaceHidden)
+                        original.Arms = ArmFit.Capture(original.Oci, original.Key);
+                yield return null;
+            }
+
             foreach (var slot in slots)
             {
                 // 停止：立刻中断，不再换后面的角色
@@ -175,6 +186,7 @@ namespace KKPEHeightLock
                 {
                     var oci = slot.Oci;
                     var sceneBody = BodySnap.Capture(oci);
+                    var arms = slot.Arms;
                     context.RestoreBpLinks += BpAutoTarget.CaptureLinks(oci);
                     SceneUncensorFix.BeforeReplacement(oci);
                     oci.ChangeChara(card);
@@ -187,6 +199,7 @@ namespace KKPEHeightLock
                     ShowAllAccessories(oci);
                     var cardBody = BodySnap.Capture(oci);
                     BodySnap.Compose(oci, sceneBody, cardBody, o);
+                    if (arms != null) context.Arms.Add(arms);
                     swapped.Add(oci);
                     scenes.Add(sceneBody);
                     cards.Add(cardBody);
