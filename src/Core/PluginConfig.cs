@@ -12,7 +12,7 @@ namespace KKPEHeightLock
     internal static class Cfg
     {
         internal static ConfigEntry<string> BoneName;
-        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<bool> Enabled, TimelineAudioSync;
         internal static ConfigEntry<KeyboardShortcut> ToggleKey;
         internal static ConfigEntry<BodyLockMode> LockMode;
 
@@ -63,7 +63,8 @@ namespace KKPEHeightLock
         internal static ConfigEntry<bool> ExportReplaceFemale;
         // 隐藏角色也换卡（关掉只换显示中的，内存省一半以上）
         internal static ConfigEntry<bool> ExportReplaceHidden;
-        internal static ConfigEntry<bool> ExportArmCheck;
+        internal static ConfigEntry<bool> LimbRetarget, ExportArmCheck, FixBustAttraction, TestContactFit, InheritHiddenTeeth;
+        internal static ConfigEntry<float> HeadContactDistance, PelvisContactDistance;
         internal static ConfigEntry<bool> ExportShapeFromScene;
         internal static ConfigEntry<bool> ExportBustFromScene;
         internal static ConfigEntry<bool> ExportBoneFromScene;
@@ -230,6 +231,23 @@ namespace KKPEHeightLock
                 + "关掉只换显示中的角色，每次 ChangeChara 会留下一份 ChaFile，内存能省一半以上。");
             ExportReplaceFemale = config.Bind("AutoExport", "ReplaceFemale", true,
                 "导出前把所有 female 替换成上面那张角色卡。");
+            FixBustAttraction = config.Bind("General", "FixBustAttraction", true,
+                "仅在女性胸部物理计算时忽略半径为零的 Inside 独立碰撞器，保留场景原设置。");
+            TimelineAudioSync = config.Bind("AutoExport", "TimelineAudioSync", true,
+                "播放、暂停和拖动时间轴时同步 Hermes 音轨。关闭仅停用本插件的同步补偿。");
+            TestContactFit = config.Bind("AutoExport", "TestContactFit", false,
+                "双点对位：近距离触发后，继承换人前头部或骨盆原点的世界位置和朝向。");
+            var previousDistance = config.Bind("AutoExport", "ContactDistance", 0.08f,
+                new ConfigDescription("触发距离（世界单位）", new AcceptableValueRange<float>(0f, 10f)));
+            HeadContactDistance = config.Bind("AutoExport", "HeadContactDistance", previousDistance.Value,
+                new ConfigDescription("头部触发距离（世界单位）", new AcceptableValueRange<float>(0f, 10f)));
+            PelvisContactDistance = config.Bind("AutoExport", "PelvisContactDistance", previousDistance.Value,
+                new ConfigDescription("骨盆触发距离（世界单位）", new AcceptableValueRange<float>(0f, 10f)));
+            config.Remove(previousDistance.Definition);
+            InheritHiddenTeeth = config.Bind("AutoExport", "InheritHiddenTeeth", true,
+                "女性换人后继承原场景 RendererEditor 明确隐藏的牙齿，其他角色保持原状。");
+            LimbRetarget = config.Bind("AutoExport", "LimbRetarget", true,
+                "优先完成双点对位，再让女性手脚尽量靠近原场景末端点位，不改变骨长。可独立启用。");
             ExportArmCheck = config.Bind("AutoExport", "CheckArmFlip", true,
                 "换人时自动检测并校正女性双侧前臂和手腕的异常扭转，独立于体型滑块。");
             ExportShapeFromScene = config.Bind("AutoExport", "ShapeFromScene", false,

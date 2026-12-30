@@ -27,6 +27,9 @@ namespace KKPEHeightLock
         internal bool DidReplace;
         internal Studio.OCIChar SingleReplacement;
         internal Action RestoreBpLinks;
+        internal readonly System.Collections.Generic.List<LimbFit> Limbs = new System.Collections.Generic.List<LimbFit>();
+        internal readonly System.Collections.Generic.List<Studio.OCIChar> HiddenTeeth = new System.Collections.Generic.List<Studio.OCIChar>();
+        internal readonly System.Collections.Generic.List<ContactFit> Contacts = new System.Collections.Generic.List<ContactFit>();
         internal readonly System.Collections.Generic.List<ArmFit> Arms = new System.Collections.Generic.List<ArmFit>();
 
         /// <summary>场景刚读完时拍的景深快照：换人/驱动时间轴会让焦距跟着 FOV 变。</summary>

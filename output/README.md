@@ -1,4 +1,4 @@
-# Scene Card Fitting Toolkit 3.6.0
+# Scene Card Fitting Toolkit 3.7.0
 
 O/P 连续按键会按顺序逐张切换，非导出时 Esc 取消尚未执行的切换。工具箱读卡时自动修正解码器 GUID 大小写。男角色未指定解码器且自身有 BP 定位约束时使用已安装的 BP SoS。全局换肤后服装遮罩跟随穿脱状态。安装包不含 BP 模型。
 

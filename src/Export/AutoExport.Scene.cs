@@ -16,6 +16,8 @@ namespace KKPEHeightLock
             public int Key;                 // dicObjectCtrl 的对象编号（运行时 key）
             public Studio.OCIChar Oci;
             public ArmFit Arms;
+            public LimbFit Limbs;
+            public ContactFit Contact;
             public bool Visible;            // 当前帧是否显示（眼睛图标）
             public bool InTimeline;         // 存在显隐轨道
         }
@@ -154,15 +156,30 @@ namespace KKPEHeightLock
             var swapped = new List<Studio.OCIChar>();
             var scenes = new List<BodySnap>();
             var cards = new List<BodySnap>();
+            var hiddenTeeth = o.InheritHiddenTeeth ? SceneTeeth.Read(studio) : null;
             int shownIndex = 0;
 
+            // Freeze and evaluate the same timeline instant on both sides of ChangeChara.
+            if ((o.TestContactFit || o.LimbRetarget) && ScenePlayerModule.TimelineHasContent)
+            {
+                Log($"[双点] 原卡复位前 t={ScenePlayerModule.TimelineTime:F5}");
+                ScenePlayerModule.TimelinePause();
+                ScenePlayerModule.TimelineSeek(0f);
+                for (int f = 0; f < 10; f++) yield return null;
+            }
             // Sample all originals at one rendered frame before any ChangeChara.
-            if (o.CheckArmFlip)
+            if (o.CheckArmFlip || o.TestContactFit || o.LimbRetarget)
             {
                 yield return new WaitForEndOfFrame();
                 foreach (var original in slots)
-                    if (original.Visible || o.ReplaceHidden)
+                {
+                    if (o.CheckArmFlip && (original.Visible || o.ReplaceHidden))
                         original.Arms = ArmFit.Capture(original.Oci, original.Key);
+                    if (o.LimbRetarget && (original.Visible || o.ReplaceHidden))
+                        original.Limbs = LimbFit.Capture(original.Oci, original.Key);
+                    if (o.TestContactFit && original.Visible)
+                        original.Contact = ContactFit.Capture(original.Oci, original.Key, o.HeadContactDistance, o.PelvisContactDistance);
+                }
                 yield return null;
             }
 
@@ -200,7 +217,10 @@ namespace KKPEHeightLock
                     var cardBody = BodySnap.Capture(oci);
                     BodySnap.Compose(oci, sceneBody, cardBody, o);
                     if (arms != null) context.Arms.Add(arms);
+                    if (slot.Limbs != null) context.Limbs.Add(slot.Limbs);
+                    if (slot.Contact != null) context.Contacts.Add(slot.Contact);
                     swapped.Add(oci);
+                    if (hiddenTeeth != null && hiddenTeeth.Contains(oci)) context.HiddenTeeth.Add(oci);
                     scenes.Add(sceneBody);
                     cards.Add(cardBody);
                     if (!useMain && _s.FirstSubCard == null) _s.FirstSubCard = card;
@@ -227,6 +247,7 @@ namespace KKPEHeightLock
                 for (int f = 0; f < 2; f++) yield return null;
             }
 
+            SceneTeeth.Apply(context.HiddenTeeth);
             if (swapped.Count == 1 && slots.Count == 1) context.SingleReplacement = swapped[0];
 
             // 身材落定之后再记身高基准（骨架刚重建完读到的不是最终值）

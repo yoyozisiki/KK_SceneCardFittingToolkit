@@ -20,7 +20,12 @@ namespace KKPEHeightLock
             o.ReplaceHidden = Cfg.ExportReplaceHidden.Value;
 
             o.ShapeFromScene = Cfg.ExportShapeFromScene.Value;
+            o.LimbRetarget = Cfg.LimbRetarget.Value;
             o.CheckArmFlip = Cfg.ExportArmCheck.Value;
+            o.TestContactFit = Cfg.TestContactFit.Value;
+            o.HeadContactDistance = Cfg.HeadContactDistance.Value;
+            o.PelvisContactDistance = Cfg.PelvisContactDistance.Value;
+            o.InheritHiddenTeeth = Cfg.InheritHiddenTeeth.Value;
             o.BustFromScene = Cfg.ExportBustFromScene.Value;
             o.BoneFromScene = Cfg.ExportBoneFromScene.Value;
             o.LockHeight = Cfg.ExportLockHeight.Value;

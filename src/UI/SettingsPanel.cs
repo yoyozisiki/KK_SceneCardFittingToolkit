@@ -7,6 +7,19 @@ namespace KKPEHeightLock
     /// <summary>角色卡、全局皮肤和导出设置页。</summary>
     public static partial class AutoExportPanel
     {
+        private static void DistanceRow(string label, BepInEx.Configuration.ConfigEntry<float> setting)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T(label), _label, GUILayout.Width(132), GUILayout.Height(28));
+            FloatField(setting, 68, "0.000");
+            float current = setting.Value;
+            float next = GUILayout.HorizontalSlider(current, 0f, 10f,
+                GUILayout.Width(150), GUILayout.Height(20));
+            if (Math.Abs(next - current) >= 0.0005f)
+                setting.Value = Mathf.Round(next * 1000f) / 1000f;
+            GUILayout.EndHorizontal();
+        }
+
         // 0~3 对上 CoordinateType 的私服/泳装/睡衣/浴衣，4~6 是 mod 扩出来的槽位。
         // 最后一项「随机」= 每个 female 从自己卡片里真有衣服的槽位里挑一套。
         // 译文缓存：语言切换后重建一次，别每帧 new 数组。
@@ -155,8 +168,21 @@ namespace KKPEHeightLock
                 GUILayout.Width(128), GUILayout.Height(28));
             GUILayout.EndHorizontal();
 
+            Cfg.FixBustAttraction.Value = GUILayout.Toggle(Cfg.FixBustAttraction.Value,
+                L10n.T("  胸部碰撞修复"), _toggle, GUILayout.Height(28));
+            Cfg.TestContactFit.Value = GUILayout.Toggle(Cfg.TestContactFit.Value,
+                L10n.T("  双点对位"), _toggle, GUILayout.Height(28));
+            if (Cfg.TestContactFit.Value)
+            {
+                DistanceRow("头部触发距离", Cfg.HeadContactDistance);
+                DistanceRow("骨盆触发距离", Cfg.PelvisContactDistance);
+                foreach (var status in ContactFit.Status)
+                    GUILayout.Label(status, _labelSm);
+            }
+            Cfg.LimbRetarget.Value = GUILayout.Toggle(Cfg.LimbRetarget.Value,
+                L10n.T("  女性四肢姿态继承"), _toggle, GUILayout.Height(28));
             Cfg.ExportArmCheck.Value = GUILayout.Toggle(Cfg.ExportArmCheck.Value,
-                L10n.T("  女性手臂和手腕翻转校正"), _toggle, GUILayout.Height(28));
+                L10n.T("  手臂/手腕翻转矫正"), _toggle, GUILayout.Height(28));
 
             Cfg.ExportLockHeight.Value = GUILayout.Toggle(
                 Cfg.ExportLockHeight.Value,
@@ -291,6 +317,25 @@ namespace KKPEHeightLock
             GUILayout.Label("glob = helper_*_?    equals = スフィア(影)", _labelSm);
         }
 
+        internal static bool ToggleTimelineAudio()
+        {
+            try
+            {
+                if (!BepInEx.Bootstrap.Chainloader.PluginInfos.TryGetValue("org.fox.thebirdofhermes", out var info)
+                    || !info.Instance) return false;
+                var plugin = info.Instance;
+                var window = HarmonyLib.AccessTools.Field(plugin.GetType(), "_audioWindow")?.GetValue(plugin);
+                if (window == null) return false;
+                var open = HarmonyLib.AccessTools.Property(window.GetType(), "IsOpen");
+                if (open == null || !open.CanWrite) return false;
+                bool next = !(bool)open.GetValue(window, null);
+                open.SetValue(window, next, null);
+                return (bool)open.GetValue(window, null) == next;
+            }
+            catch (Exception e) { AutoExport.Log("[音频] " + e.Message); return false; }
+        }
+
+        private static bool audioUnavailable;
         private static void DrawExport()
         {
             GUILayout.BeginHorizontal();
@@ -300,6 +345,14 @@ namespace KKPEHeightLock
                             L10n.LanguageNames.Length - 1),
                 delegate(int i) { Cfg.UiLanguage.Value = (UiLang)i; });
             GUILayout.EndHorizontal();
+
+            Cfg.TimelineAudioSync.Value = GUILayout.Toggle(Cfg.TimelineAudioSync.Value,
+                L10n.T("Timeline 同步音频"), _toggle, GUILayout.Height(28));
+            if (Cfg.TimelineAudioSync.Value && TimelineAudioSync.Status.Length > 0)
+                GUILayout.Label(L10n.T(TimelineAudioSync.Status), _labelSm);
+            if (GUILayout.Button(L10n.T("打开/关闭音轨窗口"), _btn, GUILayout.Width(190), GUILayout.Height(28)))
+                audioUnavailable = !ToggleTimelineAudio();
+            if (audioUnavailable) GUILayout.Label("The Bird of Hermes unavailable", _labelSm);
 
             GUILayout.BeginHorizontal();
             GUILayout.Label(L10n.T("输出尺寸"), _label, GUILayout.Width(72));

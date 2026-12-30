@@ -152,36 +152,40 @@ namespace KKPEHeightLock
 
         private static void RenderWrists()
         {
+            LimbFit.Render();
             foreach (var fix in fixes) fix.Render();
         }
 
         internal static void RestoreWrists()
         {
+            LimbFit.RestoreAll();
             foreach (var fix in fixes) fix.Restore();
         }
 
         internal static void Forget(Studio.OCIChar changed)
         {
-            if (fixes.Count == 0 || changed == null || changed.sex != 1) return;
+            if (changed == null || changed.sex != 1) return;
+            LimbFit.Forget(changed);
             for (int i = fixes.Count - 1; i >= 0; i--)
             {
                 if (fixes[i].actor != changed) continue;
                 fixes[i].Restore();
                 fixes.RemoveAt(i);
             }
-            if (fixes.Count == 0) Hook(false);
+            if (fixes.Count == 0 && !LimbFit.Any) Hook(false);
         }
 
         internal static void ClearWrists()
         {
-            if (fixes.Count > 0) Hook(false);
+            if (fixes.Count > 0 || LimbFit.Any) Hook(false);
+            LimbFit.Forget(null);
             RestoreWrists();
             fixes.Clear();
         }
 
         // Camera callbacks run after Unity has already skinned the body.
         // Preserve all other runtime systems and insert only our own callback.
-        private static bool Hook(bool enable)
+        internal static bool Hook(bool enable)
         {
             var loop = PlayerLoop.GetCurrentPlayerLoop();
             var stages = loop.subSystemList;

@@ -120,10 +120,11 @@ namespace KKPEHeightLock
         {
             if (!c.DidReplace) yield break;
 
+            SceneTeeth.Apply(c.HiddenTeeth);
             c.RestoreBpLinks?.Invoke();
-            if (c.Arms.Count > 0)
+            // Without dual alignment, retain the original pre-playback arm check.
+            if (!c.Options.TestContactFit && c.Limbs.Count == 0 && c.Arms.Count > 0)
             {
-                // Compare rendered bones only after outfit and IK have settled.
                 for (int f = 0; f < 5; f++) yield return null;
                 yield return new WaitForEndOfFrame();
                 foreach (var arm in c.Arms) arm.Check();
@@ -137,6 +138,38 @@ namespace KKPEHeightLock
             ScenePlayerModule.TimelinePause();
             AutoExport.HoldTimeline = true;
 
+            if ((c.Options.TestContactFit || c.Options.LimbRetarget) && ScenePlayerModule.TimelineHasContent)
+                ScenePlayerModule.TimelineSeek(0f);
+            if (c.Limbs.Count > 0 || (c.Options.TestContactFit && (c.Arms.Count > 0 || c.Contacts.Count > 0)))
+            {
+                // Compare rendered bones only after outfit and IK have settled.
+                for (int f = 0; f < 5; f++) yield return null;
+                yield return new WaitForEndOfFrame();
+                foreach (var contact in c.Contacts) contact.Apply();
+                if (c.Contacts.Count > 0)
+                {
+                    for (int f = 0; f < 3; f++) yield return null;
+                    yield return new WaitForEndOfFrame();
+                    bool retry = false;
+                    foreach (var contact in c.Contacts) retry |= contact.RetryConstrainedAnchor();
+                    if (retry)
+                    {
+                        for (int f = 0; f < 5; f++) yield return null;
+                        yield return new WaitForEndOfFrame();
+                    }
+                    foreach (var contact in c.Contacts) contact.Verify();
+                }
+                if (c.Limbs.Count > 0)
+                {
+                    for (int f = 0; f < 3; f++) yield return null;
+                    yield return new WaitForEndOfFrame();
+                    foreach (var limb in c.Limbs) limb.Install();
+                    yield return null;
+                    yield return new WaitForEndOfFrame();
+                }
+                foreach (var arm in c.Arms) arm.Check();
+                yield return null;
+            }
             AutoExport.Log($"[时序] 换人+换装完成 → 应用姿态"
                 + $"（时间轴 {ScenePlayerModule.TimelineTime:0.###}s，"
                 + $"播放中={Yn(ScenePlayerModule.TimelinePlaying)}）");
@@ -347,6 +380,7 @@ namespace KKPEHeightLock
             if (c.ClampLight) SceneTools.ApplyLightLimits(o);
             try { SceneTools.ApplyOutfitMaterials(o); }
             catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }
+            SceneTeeth.Apply(c.HiddenTeeth);
             if (o.AuditSkin)
             {
                 yield return new WaitForEndOfFrame();

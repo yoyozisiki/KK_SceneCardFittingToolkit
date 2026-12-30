@@ -217,13 +217,13 @@ namespace KKPEHeightLock
             BepInEx.Configuration.ConfigEntry<float>, string> _floatEdit
             = new System.Collections.Generic.Dictionary<BepInEx.Configuration.ConfigEntry<float>, string>();
 
-        private static void FloatField(BepInEx.Configuration.ConfigEntry<float> e, float w)
+        private static void FloatField(BepInEx.Configuration.ConfigEntry<float> e, float w, string format = "0.##")
         {
             string ctrl = "ff_" + e.Definition.Section + "_" + e.Definition.Key;
             GUI.SetNextControlName(ctrl);
 
             string text;
-            if (!_floatEdit.TryGetValue(e, out text)) text = e.Value.ToString("0.##");
+            if (!_floatEdit.TryGetValue(e, out text)) text = e.Value.ToString(format);
             string s = GUILayout.TextField(text, _field, GUILayout.Width(w), GUILayout.Height(28));
 
             if (GUI.GetNameOfFocusedControl() == ctrl)

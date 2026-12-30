@@ -25,7 +25,11 @@ namespace KKPEHeightLock
 
         // 体型四项：false = 取自角色卡，true = 取自场景原角色
         public bool ShapeFromScene;
+        public bool LimbRetarget = true;
         public bool CheckArmFlip = true;
+        public bool TestContactFit;
+        public float HeadContactDistance = 0.08f, PelvisContactDistance = 0.08f;
+        public bool InheritHiddenTeeth = true;
         public bool BustFromScene;
         public bool BoneFromScene;
         public bool LockHeight = true;

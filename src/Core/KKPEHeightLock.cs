@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.6.1";
+        public const string Version = "3.7.0";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -61,6 +61,7 @@ namespace KKPEHeightLock
         private static void InstallPatches()
         {
             var harmony = new Harmony(GUID);
+            TryPatch(harmony, typeof(BustColliderGuard), "胸部异常吸附保护");
             TryPatch(harmony, typeof(HeightLockPatches), "身高锁");
             TryPatch(harmony, typeof(BodyPreservePatches), "换人保留体型");
             TryPatch(harmony, typeof(ScenePathPatches), "场景卡路径记录");
@@ -142,6 +143,7 @@ namespace KKPEHeightLock
             AutoExport.TickVideoExport();
             // 加载场景期间把时间轴按住：它一开播就暂停，最多走一两帧
             AutoExport.TickTimelineHold();
+            if (!StudioSaveLoadApi.LoadInProgress) TimelineAudioSync.Tick();
             // 身高锁：动画写完骨骼之后、VideoExport 截帧之前压回去
             if (SceneSaver.Origin == SceneLoadOrigin.Pipeline && !StudioSaveLoadApi.LoadInProgress)
                 AutoExport.BodySnap.TickHeight();
@@ -160,6 +162,7 @@ namespace KKPEHeightLock
 
         private void OnSceneLoad(object sender, SceneLoadEventArgs args)
         {
+            TimelineAudioSync.Reset();
             if (args.Operation == SceneOperationKind.Clear) SceneSaver.ClearCurrent();
             if (args.Operation == SceneOperationKind.Import) { ScenePlayerModule.ResetShortcuts(); return; }
             if (args.Operation == SceneOperationKind.Load)
@@ -169,6 +172,7 @@ namespace KKPEHeightLock
                     StartCoroutine(BpAutoTarget.RefreshSharedTargets());
             }
 
+            ContactFit.ClearStatus();
             ArmFit.ClearWrists();
             HeightLockPatches.OnSceneLoaded();
             AutoExport.BodySnap.ClearLocks();
