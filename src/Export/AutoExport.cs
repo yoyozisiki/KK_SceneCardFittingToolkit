@@ -59,10 +59,12 @@ namespace KKPEHeightLock
             if (!Running) return;
             try
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) TogglePause();
+                if (Cfg.PauseKey.Value.IsDown()) TogglePause();
             }
             catch (Exception) { }
         }
+
+        internal static string PauseHint => "已暂停：按 " + ShortcutEditor.Label(Cfg.PauseKey) + " 继续";
 
         public static void TogglePause()
         {
@@ -74,8 +76,8 @@ namespace KKPEHeightLock
                 FadeOverlay.Set(0f);
                 // 正在录就把这张卡标记成「半成品」，CaptureFrames 见到标记会收尾
                 if (VeCtl.IsRecording) PauseInterrupt = true;
-                SetPhase("已暂停：按 ESC 继续");
-                Log("==== 已暂停：按 ESC 继续（正在录的这张卡会重录）====");
+                SetPhase(AutoExport.PauseHint);
+                Log("==== " + PauseHint + "（正在录的这张卡会重录）====");
                 WriteStatus("paused");
             }
             else
@@ -92,17 +94,14 @@ namespace KKPEHeightLock
             VeCtl.Tick();
         }
 
-        /// <summary>
-        /// 加载场景期间按住时间轴：场景一加载完 Timeline 会自动开播，等加载协程返回再
-        /// Seek(0) 会把骨骼整段拉回去、动态骨骼惯性炸开，所以一看到播放就暂停。
-        /// </summary>
+        /// <summary>换人到开录期间保持暂停，避免校准前后时间不一致。</summary>
         internal static bool HoldTimeline
         {
             get { return _s.HoldTimeline; }
             set { _s.HoldTimeline = value; }
         }
 
-        /// <summary>加载场景期间每帧调用：时间轴一动就按住。</summary>
+        /// <summary>准备期间按需保持时间轴暂停。</summary>
         internal static void TickTimelineHold()
         {
             if (!HoldTimeline) return;
@@ -405,7 +404,7 @@ namespace KKPEHeightLock
                 // 暂停：停在两张卡之间等 ESC。这里没在录，等多久都不会丢画面。
                 while (Paused && !CancelRequested)
                 {
-                    SetPhase("已暂停：按 ESC 继续");
+                    SetPhase(AutoExport.PauseHint);
                     yield return null;
                 }
                 if (CancelRequested) break;

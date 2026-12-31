@@ -139,7 +139,7 @@ namespace KKPEHeightLock
             if (AutoExport.PauseInterrupt)
             {
                 AutoExport.HoldTimeline = false;
-                AutoExport.SetPhase("已暂停：按 ESC 继续");
+                AutoExport.SetPhase(AutoExport.PauseHint);
                 AutoExport.Log("[暂停] 这张卡没录完，半成品将被丢弃并重录");
                 c.Aborted = true;
                 yield break;

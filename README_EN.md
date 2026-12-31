@@ -31,11 +31,13 @@ For a female BP entry target, missing `bp.profundis_nt` uses installed `BP.profu
 4. Addresses Charastudio memory growth issues; automatically saves export progress; resumes after restarting the game
 5. Pause, Exit
 
-The export window has tabs for scenes, characters, global skin, export settings and part hiding. Select balanced random assignment under Characters. Export settings include a numeric speed multiplier and H.265. Defaults are 1× and H.264.
+The export window has tabs for scenes, characters, global skin, export settings and shortcuts. Part hiding is at the bottom of Export settings. Native preview loads the first checked scene as is. Replace preview runs the existing preview workflow on that scene. Neither records video. Select balanced random assignment under Characters. Export settings include a numeric speed multiplier and H.265. Defaults are 1× and H.264.
 
 ## 3.Keyboard Shortcuts
 
-1. O loads the previous card and P loads the next in natural filename order. Both wrap within the current folder and skip reloading a lone card. Repeated presses run in order. Outside export, Esc clears pending switches and lets the current load finish. Selecting a card manually supersedes queued switches. These shortcuts skip automatic character replacement, cleanup and height locking, and never save the scene.
+Click a binding in Shortcuts and press a key or combination to save it. Esc cancels. Default restores that binding. For folders, choose Ctrl, Shift or Alt with left click. The defaults are listed below.
+
+1. O loads the previous card and P loads the next in natural filename order. Both wrap within the current folder and skip reloading a lone card. In native mode, repeated presses run in order. Outside export, Esc clears pending switches and lets the current load finish. Selecting a card manually supersedes queued switches. By default these shortcuts only load the scene. Enable Replace female under Shortcuts to run the full preview workflow with female replacement enabled for that load. Export settings stay unchanged. Further switches are ignored during preview.
 2. Ctrl+Y to back up and overwrite the current scene card
 3. Esc to pause or resume export
 4. Ctrl+Left Click to select all scene cards and character card folders

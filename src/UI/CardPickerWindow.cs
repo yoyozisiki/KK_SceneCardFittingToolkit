@@ -93,7 +93,7 @@ namespace KKPEHeightLock
                 ? (_cardDir?.rel ?? "") + "  " + L10n.T("搜索结果：") + _cardSearch
                 : (_cardDir == null || _cardDir == CardLibrary.Root ? L10n.T("根目录") : _cardDir.rel);
             GUILayout.Label(" " + where + "  (" + _cardView.Count + L10n.T(" 项)")
-                + (multi ? "    " + L10n.T("点卡片加入/移出（左上角数字=替换顺序）；Ctrl+左键文件夹 = 整目录加入") : ""), stLabelSm);
+                + (multi ? "    " + L10n.T("点卡片加入/移出（左上角数字=替换顺序）；Ctrl+左键文件夹 = 整目录加入").Replace("Ctrl+左键", ShortcutEditor.Label(Cfg.CardFolderKey)).Replace("Ctrl+click", ShortcutEditor.Label(Cfg.CardFolderKey)) : ""), stLabelSm);
 
             // ---- 大图标网格
             _cardGridH = Mathf.Max(200f, _cardPickerRect.height - (multi ? 152f : 130f));
@@ -272,7 +272,7 @@ namespace KKPEHeightLock
             if (e != null && e.type == EventType.MouseDown && e.button == 0
                 && tile.Contains(e.mousePosition))
             {
-                if (multi && (e.control || e.command)) CardPool.AddFolder(node.path);
+                if (multi && ShortcutEditor.Matches(e, Cfg.CardFolderKey)) CardPool.AddFolder(node.path);
                 else
                 {
                     _cardDir = node;

@@ -20,7 +20,7 @@ namespace KKPEHeightLock
         /// <summary>导出中是否隐藏本插件界面（ReShade 通路会把 IMGUI 录进去）。</summary>
         public bool SuppressGui;
 
-        /// <summary>加载场景期间按住时间轴。</summary>
+        /// <summary>准备期间按需保持时间轴暂停。</summary>
         public bool HoldTimeline;
 
         // ---- 进度

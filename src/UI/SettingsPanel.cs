@@ -1,4 +1,5 @@
 using System;
+using Binding = BepInEx.Configuration.ConfigEntry<BepInEx.Configuration.KeyboardShortcut>;
 using System.IO;
 using UnityEngine;
 
@@ -79,8 +80,13 @@ namespace KKPEHeightLock
                 GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, GUILayout.Height(height - 16f));
             if (_tab == 1) DrawCharacters();
             else if (_tab == 2) DrawSkin();
-            else if (_tab == 3) DrawExport();
-            else DrawHideRules();
+            else if (_tab == 3)
+            {
+                DrawExport();
+                GUILayout.Space(12);
+                DrawHideRules();
+            }
+            else DrawShortcuts();
             GUILayout.EndScrollView();
             GUILayout.EndVertical();
 
@@ -281,6 +287,41 @@ namespace KKPEHeightLock
         }
 
         private static string _hideStatus = "";
+
+        private static void DrawShortcut(string action, Binding key, bool showReplace = false)
+        {
+            GUILayout.BeginHorizontal();
+            GUILayout.Label(L10n.T(action), _label, GUILayout.Width(280), GUILayout.Height(32));
+            bool active = ShortcutEditor.Editing(key);
+            if (GUILayout.Button(active ? L10n.T("请按新键…") : ShortcutEditor.Label(key),
+                    active ? _btnAccent : _btn, GUILayout.Width(225), GUILayout.Height(32)))
+                ShortcutEditor.Begin(key);
+            if (GUILayout.Button(L10n.T("默认"), _btnSm, GUILayout.Width(68), GUILayout.Height(32)))
+                ShortcutEditor.Assign(key, (BepInEx.Configuration.KeyboardShortcut)key.DefaultValue);
+            if (showReplace)
+                Cfg.ShortcutReplaceFemale.Value = GUILayout.Toggle(Cfg.ShortcutReplaceFemale.Value,
+                    L10n.T("  替换 female"), _toggle, GUILayout.Height(32));
+            GUILayout.EndHorizontal();
+        }
+
+        private static void DrawShortcuts()
+        {
+            GUILayout.Label(L10n.T("快捷键"), _section);
+            GUILayout.Label(L10n.T(ShortcutEditor.Notice ?? "点击键位按钮后按新键，支持 Ctrl、Shift、Alt 组合键。"), _labelBold, GUILayout.Height(32));
+            DrawShortcut("上一张场景卡", Cfg.PrevSceneKey, true);
+            DrawShortcut("下一张场景卡", Cfg.NextSceneKey);
+            GUILayout.Label(L10n.T("勾选后，快捷键切卡会执行完整的替换预览流程。"), _labelSm);
+            GUILayout.Space(8);
+            DrawShortcut("覆盖保存当前场景卡", Cfg.OverwriteSceneKey);
+            DrawShortcut("切换插件启用状态", Cfg.ToggleKey);
+            DrawShortcut("按性别替换角色", Cfg.ReplaceKey);
+            DrawShortcut("取消排队切卡", Cfg.CancelQueueKey);
+            DrawShortcut("暂停 / 继续预览或导出", Cfg.PauseKey);
+            DrawShortcut("材质窗口中粘贴预览图", Cfg.MaterialPasteKey);
+            DrawShortcut("关闭材质窗口", Cfg.MaterialCloseKey);
+            DrawShortcut("整组选中或取消场景卡", Cfg.SceneFolderKey);
+            DrawShortcut("多选时整组加入次角色卡", Cfg.CardFolderKey);
+        }
 
         private static void DrawHideRules()
         {

@@ -23,7 +23,7 @@ namespace KKPEHeightLock
     {
         public const string GUID = "com.kkpeheightlock";
         public const string PluginName = "Scene Card Fitting Toolkit";
-        public const string Version = "3.7.0";
+        public const string Version = "3.7.1";
 
         internal static ManualLogSource Log;
         internal static KKPEHeightLockPlugin Instance;
@@ -111,6 +111,11 @@ namespace KKPEHeightLock
         {
             // 导出中按 ESC = 暂停 / 继续（ReShade 通路下面板是隐藏的，这是唯一能随时按的刹车）
             ArmFit.RestoreWrists();
+            if (ShortcutEditor.Capture() || MaterialDialog.Visible)
+            {
+                ScenePlayerModule.TickShortcuts();
+                return;
+            }
             AutoExport.TickPauseKey();
 
             if (Cfg.ToggleKey.Value.IsDown())
@@ -128,7 +133,7 @@ namespace KKPEHeightLock
             // 导出中一律不响应，否则会把流水线的场景换掉。
             if (!AutoExport.Running)
             {
-                if (Input.GetKeyDown(KeyCode.Escape)) ScenePlayerModule.CancelQueuedLoads();
+                if (Cfg.CancelQueueKey.Value.IsDown()) ScenePlayerModule.CancelQueuedLoads();
                 else if (Cfg.PrevSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: false);
                 else if (Cfg.NextSceneKey.Value.IsDown()) ScenePlayerModule.LoadAdjacentShortcut(next: true);
                 else if (Cfg.OverwriteSceneKey.Value.IsDown()) SceneSaver.OverwriteCurrent(this);
@@ -157,6 +162,7 @@ namespace KKPEHeightLock
             FadeOverlay.Draw();
             // 同上：ReShade 实时通路会把界面录进视频，导出期间一律不画
             if (AutoExport.SuppressGui) return;
+            ShortcutEditor.ConsumeEvent();
             ConfigPanel.OnGUI();
         }
 
@@ -169,7 +175,9 @@ namespace KKPEHeightLock
             {
                 ScenePlayerModule.StudioLoaded();
                 if (SceneSaver.Origin == SceneLoadOrigin.Shortcut)
+                {
                     StartCoroutine(BpAutoTarget.RefreshSharedTargets());
+                }
             }
 
             ContactFit.ClearStatus();

@@ -16,9 +16,12 @@ namespace KKPEHeightLock
 
             AutoExport.SetPhase("加载场景：" + AutoExport.CurrentSceneName);
             AutoExport.HookSceneLoadEvent();
-            // 必须在加载前就按住时间轴：卡一读完 Timeline 会自动开播，
-            // 事后再 Seek(0) 会让骨骼瞬移、动态骨骼炸开。
-            AutoExport.HoldTimeline = true;
+            // 与原生切卡一致，先交给 Timeline 加载并应用自动播放设置。
+            var options = c.Options;
+            bool replacing = options.ReplaceFemale && (!string.IsNullOrEmpty(options.FemaleCard)
+                || (options.SubCards != null && options.SubCards.Count > 0));
+            bool resume = replacing && ScenePlayerModule.TimelinePlaying && ScenePlayerModule.KeepPlayback();
+            AutoExport.HoldTimeline = !replacing;
             bool loadOk = false;
             IEnumerator load = AutoExport.LoadScene(c.ScenePath, delegate(bool ok) { loadOk = ok; });
             while (load.MoveNext()) yield return load.Current;
@@ -46,14 +49,20 @@ namespace KKPEHeightLock
             // 读卡中点停止，等 Studio 完成读卡后直接交回原场景。
             if (AutoExport.CancelRequested) { AutoExport.HoldTimeline = false; c.Aborted = true; yield break; }
 
+            if (replacing)
+            {
+                if (resume && !ScenePlayerModule.TimelinePlaying) ScenePlayerModule.TimelinePlay();
+                // 原生预览也在加载完成后等待十帧再读稳定的骨骼。
+                for (int f = 0; f < 10; f++) yield return null;
+            }
+            ScenePlayerModule.TimelinePause();
+            AutoExport.HoldTimeline = true;
+
             // 事件之后贴图/模型还要一点时间上屏，固定给 2 秒，再等相机停稳
             yield return new WaitForSeconds(2f);
             IEnumerator settle = AutoExport.WaitCameraSettle(8f);
             while (settle.MoveNext()) yield return settle.Current;
 
-            // 加载完把动画按住：换角色期间画面不动。这里不 Seek(0) —— hold 已经按在开头，
-            // 再 Seek 一次就是把骨骼拉回去的瞬移。
-            ScenePlayerModule.TimelinePause();
             for (int f = 0; f < 10; f++) yield return null;
 
             // 此刻还什么都没改：把景深参数拍一份（换人/驱动时间轴会让焦距按 FOV 重算）
@@ -122,25 +131,8 @@ namespace KKPEHeightLock
 
             SceneTeeth.Apply(c.HiddenTeeth);
             c.RestoreBpLinks?.Invoke();
-            // Without dual alignment, retain the original pre-playback arm check.
-            if (!c.Options.TestContactFit && c.Limbs.Count == 0 && c.Arms.Count > 0)
-            {
-                for (int f = 0; f < 5; f++) yield return null;
-                yield return new WaitForEndOfFrame();
-                foreach (var arm in c.Arms) arm.Check();
-                yield return null;
-            }
-            AutoExport.SetPhase("应用时间轴姿态…");
-            AutoExport.HoldTimeline = false;
-            ScenePlayerModule.TimelineSeek(0f);
-            ScenePlayerModule.TimelinePlay();
-            for (int f = 0; f < 3; f++) yield return null;
-            ScenePlayerModule.TimelinePause();
-            AutoExport.HoldTimeline = true;
-
-            if ((c.Options.TestContactFit || c.Options.LimbRetarget) && ScenePlayerModule.TimelineHasContent)
-                ScenePlayerModule.TimelineSeek(0f);
-            if (c.Limbs.Count > 0 || (c.Options.TestContactFit && (c.Arms.Count > 0 || c.Contacts.Count > 0)))
+            AutoExport.SetPhase("按原生加载帧校准姿态…");
+            if (c.Limbs.Count > 0 || c.Arms.Count > 0 || c.Contacts.Count > 0)
             {
                 // Compare rendered bones only after outfit and IK have settled.
                 for (int f = 0; f < 5; f++) yield return null;
@@ -323,6 +315,9 @@ namespace KKPEHeightLock
                 while (repair.MoveNext()) yield return repair.Current;
             }
 
+            // 导出须在等待物理稳定之前复位。预览在全部处理结束后才复位。
+            if (c.DidReplace && !o.PreviewOnly) ResetTimeline();
+
             // 等物理稳定：上面每一步都会重建网格或改骨骼，全部改完 → 让动骨静下来 → 开录
             if (c.DidReplace)
             {
@@ -381,6 +376,12 @@ namespace KKPEHeightLock
             try { SceneTools.ApplyOutfitMaterials(o); }
             catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }
             SceneTeeth.Apply(c.HiddenTeeth);
+            if (o.PreviewOnly && c.DidReplace)
+            {
+                yield return new WaitForEndOfFrame();
+                ResetTimeline();
+                for (int f = 0; f < 10; f++) yield return null;
+            }
             if (o.AuditSkin)
             {
                 yield return new WaitForEndOfFrame();
@@ -392,12 +393,22 @@ namespace KKPEHeightLock
             {
                 AutoExport.HoldTimeline = false;            // 放开时间轴，用户可以自己播着看
                 try { ScenePlayerModule.TimelinePause(); } catch (Exception) { }
+                if (!o.AuditSkin) yield return new WaitForEndOfFrame();
                 AutoExport.Log("[预览] 场景已按导出流程完成替换（未录制）");
                 AutoExport.SetPhase("预览完成：可以手动播放检查效果");
                 c.Result = "preview";
                 c.Aborted = true;
                 yield break;
             }
+        }
+
+        private static void ResetTimeline()
+        {
+            if (!ScenePlayerModule.TimelineHasContent || AutoExport.CancelRequested) return;
+            float before = ScenePlayerModule.TimelineTime;
+            ScenePlayerModule.TimelinePause();
+            ScenePlayerModule.TimelineSeek(0f);
+            AutoExport.Log($"[时序] 替换末尾复位 t={before:F6} → {ScenePlayerModule.TimelineTime:F6}");
         }
     }
 }

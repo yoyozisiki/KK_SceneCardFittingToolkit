@@ -20,7 +20,6 @@ namespace KKPEHeightLock
         private static void Report(int id, string message)
         {
             results[id] = $"#{id}  {message}";
-            KKPEHeightLockPlugin.Log.LogInfo($"[双点] obj={id} frame={Time.frameCount} t={ScenePlayerModule.TimelineTime:F5} {message}");
         }
 
         private void Result(string message) => Report(key, $"{Label} d={Distance:F4}  {message}");
@@ -90,6 +89,7 @@ namespace KKPEHeightLock
                 var fit = new ContactFit { actor = female, key = key, time = ScenePlayerModule.TimelineTime,
                     original = pivot.position, orientation = pivot.rotation, Anchor = name, Distance = nearest };
                 fit.Result("换人前已触发  " + distances);
+                KKPEHeightLockPlugin.Log.LogInfo($"[双点] {fit.Label}触发");
                 return fit;
             }
             catch (Exception ex) { Report(key, "采样失败 " + ex.Message); return null; }
@@ -129,7 +129,7 @@ namespace KKPEHeightLock
                 error = Vector3.Distance(original, target.position);
                 angleError = Quaternion.Angle(orientation, target.rotation);
                 if (!(error <= 0.5f && angleError <= 180f)) { Result("跳过：位移过大或姿态无效"); return; }
-                Result($"换装及时间轴复位后校正  位置误差 {error:F5} 朝向误差 {angleError:F2}°");
+                Result($"换装后原帧校正  位置误差 {error:F5} 朝向误差 {angleError:F2}°");
                 previousPosition = guide.changeAmount.pos;
                 previousRotation = guide.changeAmount.rot;
                 var parent = guide.parent && guide.nonconnect ? guide.parent : root.parent;
@@ -180,7 +180,6 @@ namespace KKPEHeightLock
                     return;
                 }
                 Result($"已应用 误差 {Residual:F5} / {angle:F2}°");
-                KKPEHeightLockPlugin.Log.LogInfo($"[双点] obj={key} {Anchor} {data}");
             }
             catch (Exception ex) { Rollback(ex.Message); }
         }

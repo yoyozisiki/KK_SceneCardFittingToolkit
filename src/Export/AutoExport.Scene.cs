@@ -159,14 +159,8 @@ namespace KKPEHeightLock
             var hiddenTeeth = o.InheritHiddenTeeth ? SceneTeeth.Read(studio) : null;
             int shownIndex = 0;
 
-            // Freeze and evaluate the same timeline instant on both sides of ChangeChara.
-            if ((o.TestContactFit || o.LimbRetarget) && ScenePlayerModule.TimelineHasContent)
-            {
-                Log($"[双点] 原卡复位前 t={ScenePlayerModule.TimelineTime:F5}");
-                ScenePlayerModule.TimelinePause();
-                ScenePlayerModule.TimelineSeek(0f);
-                for (int f = 0; f < 10; f++) yield return null;
-            }
+            // 读卡阶段已暂停在原生加载帧。换人、换装和校准都沿用它。
+            Log($"[时序] 原生加载帧采样 t={ScenePlayerModule.TimelineTime:F6}");
             // Sample all originals at one rendered frame before any ChangeChara.
             if (o.CheckArmFlip || o.TestContactFit || o.LimbRetarget)
             {
@@ -176,7 +170,7 @@ namespace KKPEHeightLock
                     if (o.CheckArmFlip && (original.Visible || o.ReplaceHidden))
                         original.Arms = ArmFit.Capture(original.Oci, original.Key);
                     if (o.LimbRetarget && (original.Visible || o.ReplaceHidden))
-                        original.Limbs = LimbFit.Capture(original.Oci, original.Key);
+                        original.Limbs = LimbFit.Capture(original.Oci);
                     if (o.TestContactFit && original.Visible)
                         original.Contact = ContactFit.Capture(original.Oci, original.Key, o.HeadContactDistance, o.PelvisContactDistance);
                 }
@@ -189,7 +183,7 @@ namespace KKPEHeightLock
                 if (CancelRequested) { Log("[停止] 中断替换，剩余角色不再处理"); yield break; }
                 // 暂停：只在角色与角色之间停，避免骨架处于半重建状态。
                 // SetPhase 会写日志，只在进入暂停时写一次，否则每帧刷屏。
-                if (Paused && !CancelRequested) SetPhase("已暂停：按 ESC 继续");
+                if (Paused && !CancelRequested) SetPhase(AutoExport.PauseHint);
                 while (Paused && !CancelRequested) yield return null;
                 if (CancelRequested) { Log("[停止] 中断替换，剩余角色不再处理"); yield break; }
                 if (!slot.Visible && !o.ReplaceHidden) continue;
@@ -618,7 +612,7 @@ namespace KKPEHeightLock
             {
                 // 停止 / 暂停也在角色之间生效（和替换 female 同样的语义）
                 if (CancelRequested) { Log("[停止] 中断换装，剩余角色不再处理"); yield break; }
-                if (Paused && !CancelRequested) SetPhase("已暂停：按 ESC 继续");
+                if (Paused && !CancelRequested) SetPhase(AutoExport.PauseHint);
                 while (Paused && !CancelRequested) yield return null;
                 if (CancelRequested) { Log("[停止] 中断换装，剩余角色不再处理"); yield break; }
 

@@ -72,6 +72,7 @@ namespace KKPEHeightLock
         private static readonly System.Collections.Generic.Queue<bool> Directions =
             new System.Collections.Generic.Queue<bool>();
         private static string _panelPath;
+        private static SceneLoadOrigin _panelOrigin;
         private static bool _resumeTimeline;
         private static bool _waitingStudio;
         private static System.Xml.XmlNode _pendingTracks;
@@ -160,12 +161,17 @@ namespace KKPEHeightLock
             try
             {
                 string path = _panelPath;
-                var origin = SceneLoadOrigin.Panel;
+                var origin = _panelOrigin;
                 if (path == null)
                 {
                     origin = SceneLoadOrigin.Shortcut;
                     string current = SceneSaver.CurrentPath;
                     path = SceneNavigation.Adjacent(current, current == null ? CurrentSceneDir() : null, Directions.Dequeue());
+                    if (path != null && Cfg.ShortcutReplaceFemale.Value)
+                    {
+                        ExportRequest.StartPreview(new System.Collections.Generic.List<string> { path }, forceFemale: true);
+                        return;
+                    }
                 }
                 _panelPath = null;
                 if (path == null) return;
@@ -191,7 +197,7 @@ namespace KKPEHeightLock
             }
         }
 
-        private static bool KeepPlayback()
+        internal static bool KeepPlayback()
         {
             // Timeline 的 Yes / No 自行处理播放；Ignore 沿用切卡前的状态。
             try
@@ -237,8 +243,14 @@ namespace KKPEHeightLock
         /// <summary>面板读卡后可执行面板指定的自动操作。</summary>
         public static void LoadScene(string path)
         {
+            QueueScene(path, SceneLoadOrigin.Panel);
+        }
+
+        internal static void QueueScene(string path, SceneLoadOrigin origin)
+        {
             if (AutoExport.Running || StudioSaveLoadApi.ImportInProgress) return;
             CancelQueuedLoads();
+            _panelOrigin = origin;
             _panelPath = path;
         }
 

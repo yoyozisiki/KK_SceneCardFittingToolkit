@@ -28,6 +28,7 @@ namespace KKPEHeightLock
 
         public static void Toggle()
         {
+            if (_visible) ShortcutEditor.Cancel();
             if (_visible) SaveViewState();     // 关面板时记住目录折叠状态和滚动位置
             _visible = !_visible;
             if (_visible) SceneCatalog.Ensure();
@@ -71,7 +72,7 @@ namespace KKPEHeightLock
             DrawPopup();   // 浮层要在主窗口之后画才盖得住
         }
 
-        private static readonly string[] Tabs = { "场景卡", "角色卡", "全局皮肤", "导出设置", "部件隐藏" };
+        private static readonly string[] Tabs = { "场景卡", "角色卡", "全局皮肤", "导出设置", "快捷键" };
         private static int _tab, _pendingTab;
 
         private static void DrawWindow(int id)
@@ -90,7 +91,7 @@ namespace KKPEHeightLock
                 {
                     int tab = i;
                     DrawSegButton(L10n.T(Tabs[i]), _tab == i, width / Tabs.Length - 6f,
-                        delegate { _pendingTab = tab; _popupOpen = false; GUI.FocusControl(null); });
+                        delegate { ShortcutEditor.Cancel(); _pendingTab = tab; _popupOpen = false; GUI.FocusControl(null); });
                 }
                 GUILayout.EndHorizontal();
                 GUILayout.Space(6);
@@ -106,6 +107,7 @@ namespace KKPEHeightLock
 
             if (GUI.Button(new Rect(_rect.width - 30f, 4f, 24f, 20f), "×", _btnSm))
             {
+                ShortcutEditor.Cancel();
                 _visible = false;
                 SaveViewState();
             }
@@ -149,26 +151,29 @@ namespace KKPEHeightLock
 
             GUI.Label(new Rect(x, y, 72f, RowH), L10n.T("输出目录"), _label);
 
-            const float AccentW = 210f, DefW = 56f, PreviewW = 92f;
+            const float AccentW = 210f, DefW = 56f, PreviewW = 124f;
             float right = x + w;
             float fieldX = x + 76f;
-            float fieldW = Mathf.Max(80f, right - AccentW - PreviewW - DefW - 12f - fieldX);
+            float nativeX = right - AccentW - 2 * (PreviewW + 4f);
+            float fieldW = Mathf.Max(80f, nativeX - DefW - 8f - fieldX);
 
             string dir = PathFix.Read(Cfg.ExportOutputDir.Value);
             string nd = GUI.TextField(new Rect(fieldX, y, fieldW, RowH), dir, _field);
             if (nd != dir) Cfg.ExportOutputDir.Value = PathFix.ToConfig(nd);
 
-            if (GUI.Button(new Rect(right - AccentW - PreviewW - DefW - 8f, y, DefW, RowH),
+            if (GUI.Button(new Rect(nativeX - DefW - 4f, y, DefW, RowH),
                     L10n.T("默认"), _btn))
                 Cfg.ExportOutputDir.Value = "";
 
-            // 预览：走完替换流程但不录制、不隐藏界面，所以不需要 VideoExport 就绪
+            // 两种预览均不录制，无需 VideoExport。
             bool busy = AutoExport.Running;
             bool old = GUI.enabled;
             GUI.enabled = !busy && SceneCatalog.CheckedCount > 0;
+            if (GUI.Button(new Rect(nativeX, y, PreviewW, RowH), L10n.T("原生预览"), _btn))
+                StartPreview(replace: false);
             if (GUI.Button(new Rect(right - AccentW - PreviewW - 4f, y, PreviewW, RowH),
-                    L10n.T("预览"), _btn))
-                StartPreview();
+                    L10n.T("替换预览"), _btn))
+                StartPreview(replace: true);
             GUI.enabled = old;
 
             bool veReady = VeCtl.Ready;
@@ -184,7 +189,7 @@ namespace KKPEHeightLock
                 : outDir;
             if (!veReady) hint = L10n.T("未找到 VideoExport，只能预览、不能导出");
             if (SceneCatalog.CheckedCount > 0)
-                hint += L10n.T("　·　预览只替换不录制，用来看效果");
+                hint += L10n.T("　·　预览仅加载首张勾选的场景卡，不录制");
             GUI.Label(new Rect(x, y + RowH + 3f, w, 20f), hint, _labelSm);
         }
 
@@ -203,9 +208,10 @@ namespace KKPEHeightLock
             GUI.DrawTexture(fill, _texAccent);
 
             GUILayout.Space(8);
+            string pauseKey = ShortcutEditor.Label(Cfg.PauseKey);
             GUILayout.BeginHorizontal();
-            if (GUILayout.Button(AutoExport.Paused ? L10n.T("继续（ESC）") : L10n.T("暂停（ESC）"),
-                    _btn, GUILayout.Width(150), GUILayout.Height(32)))
+            if (GUILayout.Button(L10n.T(AutoExport.Paused ? "继续（ESC）" : "暂停（ESC）").Replace("ESC", pauseKey),
+                    _btn, GUILayout.Width(250), GUILayout.Height(32)))
                 AutoExport.TogglePause();
             if (GUILayout.Button(L10n.T("停止"), _btn,
                     GUILayout.Width(250), GUILayout.Height(32)))
@@ -214,9 +220,9 @@ namespace KKPEHeightLock
                 + AutoExport.Failures.Count + L10n.T(" 张"), _label);
             GUILayout.EndHorizontal();
 
-            GUILayout.Label(AutoExport.Paused
+            GUILayout.Label((AutoExport.Paused
                 ? L10n.T("已暂停：画面停住，可以随便看看。按 ESC 继续 —— 正在录的这张卡会重录，已录好的片段都保留。")
-                : L10n.T("ESC 暂停 / 继续；停止 = 当前这张卡录完就收尾（已录的片段会合并）"), _labelSm);
+                : L10n.T("ESC 暂停 / 继续；停止 = 当前这张卡录完就收尾（已录的片段会合并）")).Replace("ESC", pauseKey), _labelSm);
 
             GUILayout.Space(6);
             DrawLog(_rect.height - 282f);
@@ -239,17 +245,12 @@ namespace KKPEHeightLock
             StartExport(SceneCatalog.CheckedPaths());
         }
 
-        /// <summary>
-        /// 预览第一张勾选的场景：切过去 + 走完替换 female 的整套流程，但不录制。
-        /// 勾了多张时只预览第一张（顺序就是列表里的顺序）。
-        /// </summary>
-        private static void StartPreview()
+        private static void StartPreview(bool replace)
         {
             var paths = SceneCatalog.CheckedPaths();
             if (paths == null || paths.Count == 0) return;
-            var one = new System.Collections.Generic.List<string>();
-            one.Add(paths[0]);
-            ExportRequest.StartPreview(one);
+            if (replace) ExportRequest.StartPreview(new System.Collections.Generic.List<string> { paths[0] });
+            else ScenePlayerModule.QueueScene(paths[0], SceneLoadOrigin.Shortcut);
         }
 
         /// <summary>按给定的卡列表开跑（勾选和测试入口都走这里）。参数组装在后端。</summary>

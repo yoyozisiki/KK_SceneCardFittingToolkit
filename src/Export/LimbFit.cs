@@ -5,35 +5,36 @@ using Studio;
 
 namespace KKPEHeightLock
 {
-    // Calibrate on the same Timeline frame, then follow the live IK output.
+    // Read the original skeleton on each frame before moving the visible limbs.
     internal sealed class LimbFit
     {
         private static readonly List<LimbFit> active = new List<LimbFit>();
         private readonly OCIChar actor;
-        private readonly int key;
         private readonly float time;
-        private readonly bool timeline;
+        private readonly NativeLimbRig rig;
         private readonly Chain[] chains = new Chain[4];
 
         private static bool Female(OCIChar c) => c != null && c.sex == 1 && c.charInfo &&
             c.charInfo.chaFile?.parameter?.sex == 1 && c.finalIK && c.finalIK.references != null;
 
-        private LimbFit(OCIChar c, int id)
+        private LimbFit(OCIChar c)
         {
             actor = c;
-            key = id;
             time = ScenePlayerModule.TimelineTime;
-            timeline = ScenePlayerModule.TimelineHasContent;
+            rig = new NativeLimbRig(c);
             for (int i = 0; i < 4; i++)
             {
                 var chain = new Chain();
                 if (!chain.Bind(c, i)) continue;
-                chain.Capture();
                 chains[i] = chain;
             }
         }
 
-        internal static LimbFit Capture(OCIChar c, int id) => Female(c) ? new LimbFit(c,id) : null;
+        internal static LimbFit Capture(OCIChar c)
+        {
+            try { return Female(c) ? new LimbFit(c) : null; }
+            catch (Exception) { return null; }
+        }
 
         internal void Install()
         {
@@ -42,16 +43,21 @@ namespace KKPEHeightLock
             for (int i = 0; i < 4; i++)
             {
                 var chain = chains[i];
-                if (chain == null || !chain.Bind(actor,i) || !chain.Calibrate())
+                if (chain == null || !chain.Bind(actor,i))
                 {
                     chains[i] = null;
                     continue;
                 }
                 count++;
-                AutoExport.Log($"[四肢] female #{key} {new[]{"左手","右手","左脚","右脚"}[i]} {chain.Mode}");
             }
             if (count == 0 || !ArmFit.Hook(true)) return;
-            active.Add(this);
+            try
+            {
+                rig.Install();
+                foreach (var chain in chains) chain?.BindNative(rig);
+                active.Add(this);
+            }
+            catch (Exception) { rig.Dispose(); }
         }
 
         internal static bool Any => active.Count != 0;
@@ -61,6 +67,7 @@ namespace KKPEHeightLock
                 if (c == null || active[i].actor == c)
                 {
                     foreach (var chain in active[i].chains) chain?.Restore();
+                    active[i].rig.Dispose();
                     active.RemoveAt(i);
                 }
         }
@@ -77,20 +84,17 @@ namespace KKPEHeightLock
             foreach (var fit in active)
             {
                 if (!Female(fit.actor) || !fit.actor.charInfo.visibleAll) continue;
-                // IK may settle differently on subsequent frames of a paused timeline.
-                bool reference = fit.timeline && Mathf.Abs(ScenePlayerModule.TimelineTime - fit.time) < 0.0001f;
-                foreach (var chain in fit.chains) chain?.Solve(reference);
+                if (!fit.rig.Ready()) continue;
+                for (int k=0;k<4;k++) fit.chains[k]?.Solve();
             }
         }
 
         private sealed class Chain
         {
             private Transform a,b,c,root;
-            private Vector3 target, pole, offset, restPole;
-            private Quaternion originalTip, originalA, originalB, deltaA, deltaB, tipDelta;
+            private Transform nativeA,nativeB,nativeC;
             private Quaternion rawA,rawB,rawC,drawA,drawB,drawC;
             private bool drawn;
-            internal string Mode { get; private set; }
 
             internal bool Bind(OCIChar actor, int i)
             {
@@ -108,48 +112,73 @@ namespace KKPEHeightLock
                     && a.GetComponentsInChildren<ChaControl>(true).Length == 0;
             }
 
-            internal void Capture()
+            internal void BindNative(NativeLimbRig rig)
             {
-                target = c.position;
-                pole = Vector3.ProjectOnPlane(b.position-a.position, target-a.position).normalized;
-                originalA = a.localRotation;
-                originalB = b.localRotation;
-                originalTip = c.rotation;
+                nativeA=rig.Bone(a);
+                nativeB=rig.Bone(b);
+                nativeC=rig.Bone(c);
             }
 
-            internal bool Calibrate()
-            {
-                float l = Vector3.Distance(a.position,b.position), m = Vector3.Distance(b.position,c.position);
-                float d = Vector3.Distance(target,a.position);
-                if (!(l > 1e-5f && m > 1e-5f && d < float.PositiveInfinity)) return false;
-                bool outside = d > l+m+1e-5f || d < Mathf.Abs(l-m)-1e-5f || d < 1e-5f;
-                Mode = $"{(outside ? "最近可达点" : "原点位")} 距离={d:F5} 可达={Mathf.Abs(l-m):F5}~{l+m:F5}";
-                RecordBaseline();
-                return true;
-            }
-
-            private void RecordBaseline()
-            {
-                deltaA = originalA * Quaternion.Inverse(a.localRotation);
-                deltaB = originalB * Quaternion.Inverse(b.localRotation);
-                tipDelta = Quaternion.Inverse(c.rotation) * originalTip;
-                offset = root.InverseTransformVector(target-c.position);
-                restPole = root.InverseTransformDirection(pole);
-            }
-
-            internal void Solve(bool reference)
+            internal void Solve()
             {
                 if (drawn || !root || !a || !b || !c || !a.gameObject.activeInHierarchy || !a.IsChildOf(root)) return;
-                if (reference) RecordBaseline();
+                var goal = nativeC.position;
+                var pole = Vector3.ProjectOnPlane(nativeB.position-nativeA.position, goal-nativeA.position).normalized;
                 rawA=a.localRotation; rawB=b.localRotation; rawC=c.localRotation;
                 var start=a.position;
-                var goal=c.position + root.TransformVector(offset);
                 float l=Vector3.Distance(start,b.position), m=Vector3.Distance(b.position,c.position);
                 float d=Vector3.Distance(start,goal);
                 if (!(l>1e-5f && m>1e-5f && d<float.PositiveInfinity)) return;
-                var endRotation=c.rotation*tipDelta;
-                a.localRotation=deltaA*rawA;
-                b.localRotation=deltaB*rawB;
+                Place(start,goal,pole,l,m);
+                if (d < l+m && d > Mathf.Abs(l-m)) Refine(goal);
+                drawA=a.localRotation; drawB=b.localRotation;
+                c.rotation=nativeC.rotation;
+                drawC=c.localRotation;
+                drawn=true;
+            }
+
+            // Work in the upper joint's parent frame so rotating it preserves radius
+            // even under non-uniform scale. Bend the lower joint to match the radius,
+            // then align the direction. The transpose carries the radial gradient
+            // into the lower joint's parent frame without assuming uniform scale.
+            private void Refine(Vector3 goal)
+            {
+                var upper = a.parent;
+                var lower = b.parent;
+                var desired = upper.InverseTransformPoint(goal) - a.localPosition;
+                if (desired.sqrMagnitude < 1e-10f) return;
+                float best = (goal - c.position).sqrMagnitude;
+                for (int i=0; i<5 && best>1e-11f; i++)
+                {
+                    var oldA = a.localRotation;
+                    var oldB = b.localRotation;
+                    var current = upper.InverseTransformPoint(c.position) - a.localPosition;
+                    var map = upper.worldToLocalMatrix * lower.localToWorldMatrix;
+                    var arm = lower.InverseTransformPoint(c.position) - b.localPosition;
+                    var gradient = Vector3.Cross(arm, map.transpose.MultiplyVector(current.normalized));
+                    float slope = gradient.magnitude;
+                    if (slope > 1e-5f)
+                    {
+                        float step = Mathf.Clamp((desired.magnitude-current.magnitude)/slope, -0.2f, 0.2f);
+                        b.localRotation = Quaternion.AngleAxis(step*Mathf.Rad2Deg,gradient/slope) * oldB;
+                        current = upper.InverseTransformPoint(c.position) - a.localPosition;
+                    }
+                    if (current.sqrMagnitude > 1e-10f)
+                        a.localRotation = Quaternion.FromToRotation(current,desired) * oldA;
+                    float error = (goal-c.position).sqrMagnitude;
+                    if (!(error < best))
+                    {
+                        a.localRotation = oldA;
+                        b.localRotation = oldB;
+                        break;
+                    }
+                    best = error;
+                }
+            }
+
+            private void Place(Vector3 start, Vector3 goal, Vector3 pole, float l, float m)
+            {
+                float d=Vector3.Distance(start,goal);
                 // The shoulder/hip belongs to the already aligned body. Only rotate the
                 // two limb segments. Project the old endpoint onto the reachable shell.
                 var axis = d > 1e-5f ? (goal - start) / d : (c.position - start).normalized;
@@ -163,7 +192,7 @@ namespace KKPEHeightLock
                 else
                 {
                     // Preserve the source bend plane whenever the triangle has two solutions.
-                    var bend = Vector3.ProjectOnPlane(root.TransformDirection(restPole), axis).normalized;
+                    var bend = Vector3.ProjectOnPlane(pole, axis).normalized;
                     if (bend.sqrMagnitude < 0.5f)
                         bend = Vector3.ProjectOnPlane(b.position - start, axis).normalized;
                     if (bend.sqrMagnitude < 0.5f)
@@ -174,9 +203,6 @@ namespace KKPEHeightLock
                 var tip = start + axis * reach;
                 a.rotation = Quaternion.FromToRotation(b.position - start, mid - start) * a.rotation;
                 b.rotation = Quaternion.FromToRotation(c.position - b.position, tip - b.position) * b.rotation;
-                c.rotation = endRotation;
-                drawA=a.localRotation; drawB=b.localRotation; drawC=c.localRotation;
-                drawn=true;
             }
 
             internal void Restore()

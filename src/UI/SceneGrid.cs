@@ -106,7 +106,7 @@ namespace KKPEHeightLock
         {
             var sel = SceneCatalog.Find(_selectedPath);
             if (sel == null)
-                return L10n.T("点卡片 = 选中并勾选；点文件夹进入；Ctrl+左键文件夹 = 整个目录一起勾选");
+                return L10n.T("点卡片 = 选中并勾选；点文件夹进入；Ctrl+左键文件夹 = 整个目录一起勾选").Replace("Ctrl+左键", ShortcutEditor.Label(Cfg.SceneFolderKey)).Replace("Ctrl+click", ShortcutEditor.Label(Cfg.SceneFolderKey));
             string tl;
             try { tl = sel.TlSeconds > 0.01f ? "  ·  Timeline " + sel.TlSeconds.ToString("0.##") + "s" : ""; }
             catch (Exception) { tl = ""; }
@@ -252,7 +252,7 @@ namespace KKPEHeightLock
             if (e != null && e.type == EventType.MouseDown && e.button == 0
                 && tile.Contains(e.mousePosition))
             {
-                if (e.control || e.command) SetFolderCheck(rel, !all);
+                if (ShortcutEditor.Matches(e, Cfg.SceneFolderKey)) SetFolderCheck(rel, !all);
                 else _pendingDir = name;
                 e.Use();
             }

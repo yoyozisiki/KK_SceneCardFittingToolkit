@@ -143,7 +143,7 @@ namespace KKPEHeightLock
         private static void Draw(int id)
         {
             var e = Event.current;
-            if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape) { e.Use(); Close(); return; }
+            if (ShortcutEditor.Matches(e, Cfg.MaterialCloseKey)) { e.Use(); Close(); return; }
             if (GUI.Button(new Rect(Bounds.width-30, 4, 24, 22), "×", ThemeButtonSm)) { Close(); return; }
             if (_slot < 0) DrawSave();
             else DrawPicker();
@@ -154,14 +154,14 @@ namespace KKPEHeightLock
         {
             var e = Event.current;
             float width = Bounds.width - 36, h = Bounds.height;
-            bool paste = e.type == EventType.KeyDown && e.control && e.keyCode == KeyCode.V;
+            bool paste = ShortcutEditor.Matches(e, Cfg.MaterialPasteKey);
             if (paste) e.Use();
             GUI.Label(new Rect(18,38,62,30), "名称", ThemeLabelBold);
             _name = GUI.TextField(new Rect(82,38,width-64,30), _name, 48, ThemeField);
             Rect box = new Rect(18,80,width,Mathf.Max(50,h-222));
             GUI.Box(box, GUIContent.none, ThemePanel);
             if (_image != null) GUI.DrawTexture(box, _image, ScaleMode.ScaleToFit);
-            else GUI.Label(new Rect(32,box.center.y-14,width-28,28), "Ctrl + V 粘贴预览图（可选）", ThemeLabelSm);
+            else GUI.Label(new Rect(32,box.center.y-14,width-28,28), ShortcutEditor.Label(Cfg.MaterialPasteKey) + " 粘贴预览图（可选）", ThemeLabelSm);
             if (GUI.Button(new Rect(18,h-132,150,28), "粘贴预览图", ThemeButton) || paste)
             {
                 try

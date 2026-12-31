@@ -91,12 +91,7 @@ namespace KKPEHeightLock
                 }
             }
 
-            if (!failed)
-            {
-                // 这里不 Seek(0)：hold 已经把时间轴按在开头，再 Seek 反而会造成瞬移
-                ScenePlayerModule.TimelinePause();
-                done(true);
-            }
+            if (!failed) done(true);
         }
     }
 }

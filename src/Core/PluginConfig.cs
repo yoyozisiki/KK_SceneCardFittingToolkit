@@ -14,6 +14,13 @@ namespace KKPEHeightLock
         internal static ConfigEntry<string> BoneName;
         internal static ConfigEntry<bool> Enabled, TimelineAudioSync;
         internal static ConfigEntry<KeyboardShortcut> ToggleKey;
+        internal static ConfigEntry<KeyboardShortcut> CancelQueueKey;
+        internal static ConfigEntry<KeyboardShortcut> PauseKey;
+        internal static ConfigEntry<KeyboardShortcut> MaterialPasteKey;
+        internal static ConfigEntry<KeyboardShortcut> MaterialCloseKey;
+        internal static ConfigEntry<KeyboardShortcut> SceneFolderKey;
+        internal static ConfigEntry<KeyboardShortcut> CardFolderKey;
+
         internal static ConfigEntry<BodyLockMode> LockMode;
 
         // 场景加载自动替换角色
@@ -35,6 +42,7 @@ namespace KKPEHeightLock
         internal static ConfigEntry<bool> RetainHeightOnRandom;
 
         // 场景卡切换 / 覆盖保存快捷键
+        internal static ConfigEntry<bool> ShortcutReplaceFemale;
         internal static ConfigEntry<KeyboardShortcut> PrevSceneKey;
         internal static ConfigEntry<KeyboardShortcut> NextSceneKey;
         internal static ConfigEntry<KeyboardShortcut> OverwriteSceneKey;
@@ -150,10 +158,18 @@ namespace KKPEHeightLock
                 "随机替换男角色卡的目录。留空 = 用 UserData/chara/male。");
             RetainHeightOnRandom = config.Bind("ScenePlayer", "RetainHeightOnRandom", true,
                 "随机替换女角色时保留原身高(防穿模)。");
+            CancelQueueKey = config.Bind("Shortcuts", "CancelQueueKey", new KeyboardShortcut(KeyCode.Escape), "取消排队切卡");
+            PauseKey = config.Bind("Shortcuts", "PauseKey", new KeyboardShortcut(KeyCode.Escape), "暂停 / 继续预览或导出");
+            MaterialPasteKey = config.Bind("Shortcuts", "MaterialPasteKey", new KeyboardShortcut(KeyCode.V, KeyCode.LeftControl), "材质窗口中粘贴预览图");
+            MaterialCloseKey = config.Bind("Shortcuts", "MaterialCloseKey", new KeyboardShortcut(KeyCode.Escape), "关闭材质窗口");
+            SceneFolderKey = config.Bind("Shortcuts", "SceneFolderKey", new KeyboardShortcut(KeyCode.Mouse0, KeyCode.LeftControl), "整组选中或取消场景卡");
+            CardFolderKey = config.Bind("Shortcuts", "CardFolderKey", new KeyboardShortcut(KeyCode.Mouse0, KeyCode.LeftControl), "多选时整组加入次角色卡");
+            ShortcutReplaceFemale = config.Bind("ScenePlayer", "ShortcutReplaceFemale", false,
+                "快捷键切换场景时执行替换预览的完整流程，不录制。");
             PrevSceneKey = config.Bind("ScenePlayer", "PrevSceneKey", new KeyboardShortcut(KeyCode.O),
-                "仅加载当前场景卡同文件夹内的上一张，跳过自动处理。");
+                "切换到当前场景卡同文件夹内的上一张。");
             NextSceneKey = config.Bind("ScenePlayer", "NextSceneKey", new KeyboardShortcut(KeyCode.P),
-                "仅加载当前场景卡同文件夹内的下一张，跳过自动处理。");
+                "切换到当前场景卡同文件夹内的下一张。");
             OverwriteSceneKey = config.Bind("ScenePlayer", "OverwriteSceneKey",
                 new KeyboardShortcut(KeyCode.Y, KeyCode.LeftControl),
                 "覆盖保存当前场景卡：写回加载时那张 .png（场景数据、镜头、缩略图一起更新），"

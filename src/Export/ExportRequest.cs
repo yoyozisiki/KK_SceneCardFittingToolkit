@@ -96,7 +96,13 @@ namespace KKPEHeightLock
         /// </summary>
         public static bool StartPreview(List<string> scenes)
         {
+            return StartPreview(scenes, forceFemale: false);
+        }
+
+        internal static bool StartPreview(List<string> scenes, bool forceFemale)
+        {
             var o = Build(scenes);
+            if (forceFemale) o.ReplaceFemale = true;
             o.PreviewOnly = true;
             return AutoExport.StartPreview(KKPEHeightLockPlugin.Instance, o);
         }
