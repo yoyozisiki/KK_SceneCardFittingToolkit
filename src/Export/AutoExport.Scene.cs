@@ -156,7 +156,7 @@ namespace KKPEHeightLock
             var swapped = new List<Studio.OCIChar>();
             var scenes = new List<BodySnap>();
             var cards = new List<BodySnap>();
-            var hiddenTeeth = o.InheritHiddenTeeth ? SceneTeeth.Read(studio) : null;
+            var hiddenTeeth = SceneVisibility.Read(studio, context.HiddenItemRenderers, o.InheritHiddenTeeth);
             int shownIndex = 0;
 
             // 读卡阶段已暂停在原生加载帧。换人、换装和校准都沿用它。
@@ -241,7 +241,7 @@ namespace KKPEHeightLock
                 for (int f = 0; f < 2; f++) yield return null;
             }
 
-            SceneTeeth.Apply(context.HiddenTeeth);
+            SceneVisibility.ApplyTeeth(context.HiddenTeeth);
             if (swapped.Count == 1 && slots.Count == 1) context.SingleReplacement = swapped[0];
 
             // 身材落定之后再记身高基准（骨架刚重建完读到的不是最终值）

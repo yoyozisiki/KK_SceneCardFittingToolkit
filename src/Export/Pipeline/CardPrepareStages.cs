@@ -129,7 +129,7 @@ namespace KKPEHeightLock
         {
             if (!c.DidReplace) yield break;
 
-            SceneTeeth.Apply(c.HiddenTeeth);
+            SceneVisibility.ApplyTeeth(c.HiddenTeeth);
             c.RestoreBpLinks?.Invoke();
             AutoExport.SetPhase("按原生加载帧校准姿态…");
             if (c.Limbs.Count > 0 || c.Arms.Count > 0 || c.Contacts.Count > 0)
@@ -375,13 +375,14 @@ namespace KKPEHeightLock
             if (c.ClampLight) SceneTools.ApplyLightLimits(o);
             try { SceneTools.ApplyOutfitMaterials(o); }
             catch (Exception e) { AutoExport.Log("[服装材质] " + e.Message); }
-            SceneTeeth.Apply(c.HiddenTeeth);
+            SceneVisibility.ApplyTeeth(c.HiddenTeeth);
             if (o.PreviewOnly && c.DidReplace)
             {
                 yield return new WaitForEndOfFrame();
                 ResetTimeline();
                 for (int f = 0; f < 10; f++) yield return null;
             }
+            SceneVisibility.ApplyItems(c.HiddenItemRenderers);
             if (o.AuditSkin)
             {
                 yield return new WaitForEndOfFrame();

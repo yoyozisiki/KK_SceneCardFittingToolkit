@@ -25,6 +25,8 @@ namespace KKPEHeightLock
         // ---- 准备阶段算出来的，后面几个阶段要用
         internal bool ClampLight;
         internal bool DidReplace;
+        internal readonly System.Collections.Generic.List<UnityEngine.Renderer> HiddenItemRenderers =
+            new System.Collections.Generic.List<UnityEngine.Renderer>();
         internal Studio.OCIChar SingleReplacement;
         internal Action RestoreBpLinks;
         internal readonly System.Collections.Generic.List<LimbFit> Limbs = new System.Collections.Generic.List<LimbFit>();

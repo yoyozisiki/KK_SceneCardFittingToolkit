@@ -8,10 +8,10 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
-    internal static class SceneTeeth
+    internal static class SceneVisibility
     {
         // RendererEditor uses the index in the sorted list of ALL objects, not dicKey.
-        internal static HashSet<OCIChar> Read(Studio.Studio studio)
+        internal static HashSet<OCIChar> Read(Studio.Studio studio, List<Renderer> items, bool inheritTeeth)
         {
             var result = new HashSet<OCIChar>();
             try
@@ -30,7 +30,14 @@ namespace KKPEHeightLock
                             !int.TryParse(r.GetAttribute("objectIndex"), out int i) || i < 0 || i >= objects.Count)
                             continue;
                         string path = r.GetAttribute("rendererPath") ?? "";
-                        if (path.EndsWith("/cf_O_tooth", StringComparison.Ordinal) &&
+                        // 只匹配本件道具内的完整路径，避免同名部件或缺失模组的占位球被误藏。
+                        if (objects[i] is OCIItem item && item.objectItem && path.Length > 0)
+                        {
+                            var target = item.objectItem.transform.Find(path);
+                            var renderer = target ? target.GetComponent<Renderer>() : null;
+                            if (renderer) items.Add(renderer);
+                        }
+                        if (inheritTeeth && path.EndsWith("/cf_O_tooth", StringComparison.Ordinal) &&
                             path.Contains("/cf_j_head/") && objects[i] is OCIChar actor && actor.sex == 1)
                             result.Add(actor);
                     }
@@ -39,12 +46,25 @@ namespace KKPEHeightLock
             catch (Exception e)
             {
                 result.Clear();
-                AutoExport.Log("[牙齿] 读取场景隐藏记录失败：" + e.Message);
+                items.Clear();
+                AutoExport.Log("[场景] 读取场景隐藏记录失败：" + e.Message);
             }
             return result;
         }
 
-        internal static void Apply(List<OCIChar> actors)
+        internal static void ApplyItems(List<Renderer> items)
+        {
+            int restored = 0;
+            foreach (var renderer in items)
+            {
+                if (!renderer || !renderer.enabled) continue;
+                renderer.enabled = false;
+                restored++;
+            }
+            if (restored > 0) AutoExport.Log($"[场景] 恢复 {restored} 个道具部件的隐藏设置");
+        }
+
+        internal static void ApplyTeeth(List<OCIChar> actors)
         {
             foreach (var actor in actors)
             {

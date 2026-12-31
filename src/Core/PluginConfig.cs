@@ -248,7 +248,7 @@ namespace KKPEHeightLock
             ExportReplaceFemale = config.Bind("AutoExport", "ReplaceFemale", true,
                 "导出前把所有 female 替换成上面那张角色卡。");
             FixBustAttraction = config.Bind("General", "FixBustAttraction", true,
-                "仅在女性胸部物理计算时忽略半径为零的 Inside 独立碰撞器，保留场景原设置。");
+                "仅在女性胸部物理计算时忽略半径为零或超出胸部骨链可达范围的 Inside 独立碰撞器，保留场景原设置。");
             TimelineAudioSync = config.Bind("AutoExport", "TimelineAudioSync", true,
                 "播放、暂停和拖动时间轴时同步 Hermes 音轨。关闭仅停用本插件的同步补偿。");
             TestContactFit = config.Bind("AutoExport", "TestContactFit", false,
