@@ -156,11 +156,11 @@ namespace KKPEHeightLock
             var swapped = new List<Studio.OCIChar>();
             var scenes = new List<BodySnap>();
             var cards = new List<BodySnap>();
-            var hiddenTeeth = SceneVisibility.Read(studio, context.HiddenItemRenderers, o.InheritHiddenTeeth);
+            var hiddenTeeth = SceneVisibility.Read(studio, context.HiddenItemRenderers, context.HiddenTongues, o.InheritHiddenTeeth);
             int shownIndex = 0;
 
-            // 读卡阶段已暂停在原生加载帧。换人、换装和校准都沿用它。
-            Log($"[时序] 原生加载帧采样 t={ScenePlayerModule.TimelineTime:F6}");
+            // 读卡阶段已暂停在起始帧。换人、换装和校准都沿用它。
+            Log($"[时序] 起始帧采样 t={ScenePlayerModule.TimelineTime:F6}");
             // Sample all originals at one rendered frame before any ChangeChara.
             if (o.CheckArmFlip || o.TestContactFit || o.LimbRetarget)
             {

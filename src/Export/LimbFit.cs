@@ -26,6 +26,7 @@ namespace KKPEHeightLock
             {
                 var chain = new Chain();
                 if (!chain.Bind(c, i)) continue;
+                if (i >= 2) chain.CaptureCrossedKnee(c);
                 chains[i] = chain;
             }
         }
@@ -96,6 +97,24 @@ namespace KKPEHeightLock
             private Quaternion rawA,rawB,rawC,drawA,drawB,drawC;
             private bool drawn;
 
+            private Vector3 kneePole, footOffset;
+            private float legLength;
+
+            internal void CaptureCrossedKnee(OCIChar actor)
+            {
+                var r = actor.finalIK.references;
+                if (!r.leftThigh || !r.rightThigh || !r.leftCalf || !r.rightCalf) return;
+                var hips = r.rightThigh.position - r.leftThigh.position;
+                if (Vector3.Dot(r.rightCalf.position - r.leftCalf.position, hips) >= 0f) return;
+                var thigh = b.position - a.position;
+                var offset = c.position - a.position;
+                var bend = Vector3.ProjectOnPlane(thigh, offset);
+                if (bend.sqrMagnitude <= 0.04f * thigh.sqrMagnitude) return;
+                kneePole = root.InverseTransformDirection(bend.normalized);
+                footOffset = root.InverseTransformDirection(offset);
+                legLength = thigh.magnitude + Vector3.Distance(b.position, c.position);
+            }
+
             internal bool Bind(OCIChar actor, int i)
             {
                 var r = actor.finalIK.references;
@@ -124,6 +143,13 @@ namespace KKPEHeightLock
                 if (drawn || !root || !a || !b || !c || !a.gameObject.activeInHierarchy || !a.IsChildOf(root)) return;
                 var goal = nativeC.position;
                 var pole = Vector3.ProjectOnPlane(nativeB.position-nativeA.position, goal-nativeA.position).normalized;
+                // 交叉腿的复制骨架可能反向屈膝。脚还在起始姿势附近时沿用原卡膝向，离开后交回实时 IK。
+                if (legLength > 0f)
+                {
+                    float travel = (goal-nativeA.position-root.TransformDirection(footOffset)).magnitude / legLength;
+                    float blend = Mathf.InverseLerp(0.1f, 0.3f, travel);
+                    pole = Vector3.Slerp(root.TransformDirection(kneePole), pole, blend);
+                }
                 rawA=a.localRotation; rawB=b.localRotation; rawC=c.localRotation;
                 var start=a.position;
                 float l=Vector3.Distance(start,b.position), m=Vector3.Distance(b.position,c.position);

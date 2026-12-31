@@ -16,12 +16,10 @@ namespace KKPEHeightLock
 
             AutoExport.SetPhase("加载场景：" + AutoExport.CurrentSceneName);
             AutoExport.HookSceneLoadEvent();
-            // 与原生切卡一致，先交给 Timeline 加载并应用自动播放设置。
             var options = c.Options;
             bool replacing = options.ReplaceFemale && (!string.IsNullOrEmpty(options.FemaleCard)
                 || (options.SubCards != null && options.SubCards.Count > 0));
-            bool resume = replacing && ScenePlayerModule.TimelinePlaying && ScenePlayerModule.KeepPlayback();
-            AutoExport.HoldTimeline = !replacing;
+            AutoExport.HoldTimeline = true;
             bool loadOk = false;
             IEnumerator load = AutoExport.LoadScene(c.ScenePath, delegate(bool ok) { loadOk = ok; });
             while (load.MoveNext()) yield return load.Current;
@@ -49,14 +47,15 @@ namespace KKPEHeightLock
             // 读卡中点停止，等 Studio 完成读卡后直接交回原场景。
             if (AutoExport.CancelRequested) { AutoExport.HoldTimeline = false; c.Aborted = true; yield break; }
 
+            ScenePlayerModule.TimelinePause();
             if (replacing)
             {
-                if (resume && !ScenePlayerModule.TimelinePlaying) ScenePlayerModule.TimelinePlay();
-                // 原生预览也在加载完成后等待十帧再读稳定的骨骼。
+                // Timeline 会沿用上一张卡的播放位置，先归零再等 IK 和动骨更新。
+                float before = ScenePlayerModule.TimelineTime;
+                if (ScenePlayerModule.TimelineHasContent) ScenePlayerModule.TimelineSeek(0f);
+                AutoExport.Log($"[时序] 换人前复位 t={before:F6} → {ScenePlayerModule.TimelineTime:F6}");
                 for (int f = 0; f < 10; f++) yield return null;
             }
-            ScenePlayerModule.TimelinePause();
-            AutoExport.HoldTimeline = true;
 
             // 事件之后贴图/模型还要一点时间上屏，固定给 2 秒，再等相机停稳
             yield return new WaitForSeconds(2f);
@@ -131,7 +130,7 @@ namespace KKPEHeightLock
 
             SceneVisibility.ApplyTeeth(c.HiddenTeeth);
             c.RestoreBpLinks?.Invoke();
-            AutoExport.SetPhase("按原生加载帧校准姿态…");
+            AutoExport.SetPhase("按起始帧校准姿态…");
             if (c.Limbs.Count > 0 || c.Arms.Count > 0 || c.Contacts.Count > 0)
             {
                 // Compare rendered bones only after outfit and IK have settled.
@@ -382,7 +381,12 @@ namespace KKPEHeightLock
                 ResetTimeline();
                 for (int f = 0; f < 10; f++) yield return null;
             }
-            SceneVisibility.ApplyItems(c.HiddenItemRenderers);
+            if (c.DidReplace)
+            {
+                SceneVisibility.ApplyItems(c.HiddenItemRenderers);
+                SceneVisibility.ApplyTongues(c.HiddenTongues);
+            }
+            else SceneVisibility.RestoreScene(Singleton<Studio.Studio>.Instance);
             if (o.AuditSkin)
             {
                 yield return new WaitForEndOfFrame();

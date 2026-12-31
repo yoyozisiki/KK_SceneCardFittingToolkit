@@ -11,7 +11,7 @@ namespace KKPEHeightLock
     internal static class SceneVisibility
     {
         // RendererEditor uses the index in the sorted list of ALL objects, not dicKey.
-        internal static HashSet<OCIChar> Read(Studio.Studio studio, List<Renderer> items, bool inheritTeeth)
+        internal static HashSet<OCIChar> Read(Studio.Studio studio, List<Renderer> items, HashSet<OCIChar> tongues, bool inheritTeeth)
         {
             var result = new HashSet<OCIChar>();
             try
@@ -37,6 +37,9 @@ namespace KKPEHeightLock
                             var renderer = target ? target.GetComponent<Renderer>() : null;
                             if (renderer) items.Add(renderer);
                         }
+                        if (objects[i] is OCIChar owner && path.Contains("/cf_j_head/") &&
+                            path.EndsWith("/N_tonn_face/N_cf_haed/o_tang", StringComparison.Ordinal))
+                            tongues.Add(owner);
                         if (inheritTeeth && path.EndsWith("/cf_O_tooth", StringComparison.Ordinal) &&
                             path.Contains("/cf_j_head/") && objects[i] is OCIChar actor && actor.sex == 1)
                             result.Add(actor);
@@ -47,9 +50,19 @@ namespace KKPEHeightLock
             {
                 result.Clear();
                 items.Clear();
+                tongues.Clear();
                 AutoExport.Log("[场景] 读取场景隐藏记录失败：" + e.Message);
             }
             return result;
+        }
+
+        internal static void RestoreScene(Studio.Studio studio)
+        {
+            var items = new List<Renderer>();
+            var tongues = new HashSet<OCIChar>();
+            Read(studio, items, tongues, false);
+            ApplyTongues(tongues);
+            ApplyItems(items);
         }
 
         internal static void ApplyItems(List<Renderer> items)
@@ -62,6 +75,26 @@ namespace KKPEHeightLock
                 restored++;
             }
             if (restored > 0) AutoExport.Log($"[场景] 恢复 {restored} 个道具部件的隐藏设置");
+        }
+
+        // 换人会重建头部。只处理角色自身的舌头，保留另挂的 FK 道具。
+        internal static void ApplyTongues(HashSet<OCIChar> actors)
+        {
+            foreach (var actor in actors)
+            {
+                try
+                {
+                    var cha = actor.charInfo;
+                    if (!cha || !cha.objHead) continue;
+                    foreach (var r in cha.objHead.GetComponentsInChildren<Renderer>(true))
+                    {
+                        if (r.name != "o_tang" || !r.enabled || r.GetComponentInParent<ChaControl>() != cha) continue;
+                        r.enabled = false;
+                        AutoExport.Log($"[舌头] obj={actor.oiCharInfo.dicKey} 已继承原场景 o_tang 隐藏设置");
+                    }
+                }
+                catch (Exception e) { AutoExport.Log("[舌头] 应用失败：" + e.Message); }
+            }
         }
 
         internal static void ApplyTeeth(List<OCIChar> actors)

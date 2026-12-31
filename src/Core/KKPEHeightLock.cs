@@ -174,6 +174,8 @@ namespace KKPEHeightLock
             if (args.Operation == SceneOperationKind.Load)
             {
                 ScenePlayerModule.StudioLoaded();
+                if (Cfg.Enabled.Value && SceneSaver.Origin != SceneLoadOrigin.Pipeline)
+                    SceneVisibility.RestoreScene(Singleton<Studio.Studio>.Instance);
                 if (SceneSaver.Origin == SceneLoadOrigin.Shortcut)
                 {
                     StartCoroutine(BpAutoTarget.RefreshSharedTargets());
@@ -184,7 +186,7 @@ namespace KKPEHeightLock
             ArmFit.ClearWrists();
             HeightLockPatches.OnSceneLoaded();
             AutoExport.BodySnap.ClearLocks();
-            // 原生面板和 O/P 只记路径。预览、导出由各自的流水线处理。
+            // 原生面板和 O/P 不执行面板自动操作。预览、导出由各自的流水线处理。
             ScenePlayerModule.InvalidateSceneList();
             if (args.Operation != SceneOperationKind.Load || SceneSaver.Origin != SceneLoadOrigin.Panel || !Cfg.Enabled.Value) return;
 
