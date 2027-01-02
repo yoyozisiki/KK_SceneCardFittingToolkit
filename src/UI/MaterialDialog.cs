@@ -67,7 +67,7 @@ namespace KKPEHeightLock
                     button = UnityEngine.Object.Instantiate(uv, uv.transform.parent, false);
                     button.name = id;
                     button.transform.SetSiblingIndex(uv.transform.GetSiblingIndex());
-                    button.GetComponentInChildren<UnityEngine.UI.Text>(true).text = "Copy";
+                    button.GetComponentInChildren<UnityEngine.UI.Text>(true).text = "保存组";
                     var layout = button.GetComponent<UnityEngine.UI.LayoutElement>() ?? button.gameObject.AddComponent<UnityEngine.UI.LayoutElement>();
                     layout.minWidth = layout.preferredWidth = 48;
                     layout.flexibleWidth = 0;
@@ -133,11 +133,13 @@ namespace KKPEHeightLock
             if (_center)
             {
                 float width = Mathf.Min(w-16, save ? 580 : 900), height = Mathf.Min(h-16, save ? 418 : 620);
-                Bounds = new Rect((w-width)/2, (h-height)/2, width, height);
+                float x = save ? (Input.mousePosition.x < Screen.width / 2f ? w-width-8 : 8) : (w-width)/2;
+                Bounds = new Rect(x, (h-height)/2, width, height);
                 _center = false;
             }
             string title = save ? "保存通用材质" : "选择材质 · " + PartMaterials.Labels[_slot];
-            Bounds = GUI.ModalWindow(Id, Bounds, Draw, title, ThemeWindow);
+            Bounds = save ? GUI.Window(Id, Bounds, Draw, title, ThemeWindow)
+                          : GUI.ModalWindow(Id, Bounds, Draw, title, ThemeWindow);
         }
 
         private static void Draw(int id)
@@ -154,7 +156,7 @@ namespace KKPEHeightLock
         {
             var e = Event.current;
             float width = Bounds.width - 36, h = Bounds.height;
-            bool paste = ShortcutEditor.Matches(e, Cfg.MaterialPasteKey);
+            bool paste = new Rect(0, 0, width+36, h).Contains(e.mousePosition) && ShortcutEditor.Matches(e, Cfg.MaterialPasteKey);
             if (paste) e.Use();
             GUI.Label(new Rect(18,38,62,30), "名称", ThemeLabelBold);
             _name = GUI.TextField(new Rect(82,38,width-64,30), _name, 48, ThemeField);
@@ -274,7 +276,7 @@ namespace KKPEHeightLock
         private static void DrawMaterialSettings()
         {
             GUILayout.Label("全局材质(测试版)", _section);
-            GUILayout.Label("在 MaterialEditor 的 Renderer 行点 Copy 保存整组，材质行点 Copy 保存单层。", _labelSm);
+            GUILayout.Label("ME 点 Copy 后可直接粘贴，也可在弹窗保存单层。Renderer 行点「保存组」保存整组。", _labelSm);
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("保存已复制的材质…", _btn, GUILayout.Width(176), GUILayout.Height(28)))
                 MaterialDialog.Open(-1);

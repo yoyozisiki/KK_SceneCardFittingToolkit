@@ -10,6 +10,32 @@ namespace KKPEHeightLock
 {
     internal static class SceneVisibility
     {
+        // Draw the camera frame after transparent hair. Keep both orientations
+        // in sync without toggling the overlay selected by Timeline.
+        internal static void OrderCameraFrame(Studio.Studio studio)
+        {
+            if (studio?.dicObjectCtrl == null) return;
+            int count=0;
+            foreach (var obj in studio.dicObjectCtrl.Values)
+            {
+                if (!(obj is OCIItem item) || !item.objectItem) continue;
+                var group=item.treeNodeObject?.parent;
+                if (group==null || (group.textName!="L_OVERLAY" && group.textName!="P_OVERLAY")) continue;
+                if (group.parent?.parent?.parent?.textName!="Camera ADJUST") continue;
+                foreach (var r in item.objectItem.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r.name!="item_imageplate" && r.name!="screen") continue;
+                    foreach (var mat in r.materials)
+                    {
+                        if (!mat || !mat.shader || mat.shader.name!="KKUTSalpha" || mat.renderQueue!=3000) continue;
+                        mat.renderQueue=3999;
+                        count++;
+                    }
+                }
+            }
+            if (count>0) AutoExport.Log($"[相框] Camera ADJUST 调整 {count} 个叠加材质的绘制顺序");
+        }
+
         // RendererEditor uses the index in the sorted list of ALL objects, not dicKey.
         internal static HashSet<OCIChar> Read(Studio.Studio studio, List<Renderer> items, HashSet<OCIChar> tongues, bool inheritTeeth)
         {

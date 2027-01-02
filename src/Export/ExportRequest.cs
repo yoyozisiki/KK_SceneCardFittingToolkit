@@ -42,7 +42,8 @@ namespace KKPEHeightLock
             o.ClampCharLight = Cfg.ExportClampCharLight.Value;
             o.SkirtColliderScale = Mathf.Max(1f, Cfg.ExportSkirtColliderScale.Value);
             o.SkirtColliderBones = Cfg.ExportSkirtColliderBones.Value;
-            o.GlobalSkinCard = ResolveUserDataPath(PathFix.Read(Cfg.ExportGlobalSkinCard.Value));
+            o.ReuseOriginalSkin = Cfg.ExportOriginalSkin.Value;
+            o.GlobalSkinCard = o.ReuseOriginalSkin ? "" : ResolveUserDataPath(PathFix.Read(Cfg.ExportGlobalSkinCard.Value));
             o.MinSeconds = Cfg.ExportMinSeconds.Value;
             o.FadeSeconds = Cfg.ExportFadeSeconds.Value;
             o.TimelineSpeed = Mathf.Clamp(Cfg.ExportTimelineSpeed.Value, 0.1f, 4f);

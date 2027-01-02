@@ -103,6 +103,7 @@ namespace KKPEHeightLock
         /// <summary>角色光照亮度上限（0 = 不处理；仅应用全局皮肤时生效）。</summary>
         internal static ConfigEntry<float> ExportClampCharLight, ExportMinCharLight, ExportModMapLightMax;
         /// <summary>全局 female 皮肤卡（相对 UserData 或绝对路径；空 = 不应用）。</summary>
+        internal static ConfigEntry<bool> ExportOriginalSkin;
         internal static ConfigEntry<string> ExportGlobalSkinCard;
         internal static readonly ConfigEntry<bool>[] PartColors = new ConfigEntry<bool>[PartMaterials.Keys.Length];
         internal static readonly ConfigEntry<string>[] PartCards = new ConfigEntry<string>[PartMaterials.Keys.Length];
@@ -289,6 +290,7 @@ namespace KKPEHeightLock
                 PartCards[i] = config.Bind("PartMaterials", PartMaterials.Keys[i], "", PartMaterials.Labels[i] + "材质预设名");
             for (int i = 0; i < PartColors.Length; i++)
                 PartColors[i] = config.Bind("PartColors", PartMaterials.Keys[i], false, PartMaterials.Labels[i] + "替换预设颜色，保留目标透明度");
+            ExportOriginalSkin = config.Bind("AutoExport", "ReuseOriginalSkin", false, "Reuse each female character’s pre-replacement skin edits.");
             ExportGlobalSkinCard = config.Bind("AutoExport", "GlobalSkinCard",
                 System.IO.File.Exists(System.IO.Path.Combine(BepInEx.Paths.GameRootPath, "UserData", "chara/female/151579669_p3.png"))
                     ? "chara/female/151579669_p3.png" : "",

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.IO;
 
 namespace KKPEHeightLock
@@ -8,6 +9,7 @@ namespace KKPEHeightLock
     internal sealed class CardContext
     {
         internal readonly ExportOptions Options;
+        internal readonly Dictionary<Studio.OCIChar, SkinSnapshot> OriginalSkins = new Dictionary<Studio.OCIChar, SkinSnapshot>();
         internal readonly string ScenePath;
         internal readonly string SegRoot;
         internal readonly int Attempt;
@@ -25,15 +27,16 @@ namespace KKPEHeightLock
         // ---- 准备阶段算出来的，后面几个阶段要用
         internal bool ClampLight;
         internal bool DidReplace;
-        internal readonly System.Collections.Generic.List<UnityEngine.Renderer> HiddenItemRenderers =
-            new System.Collections.Generic.List<UnityEngine.Renderer>();
+        internal readonly List<UnityEngine.Renderer> HiddenItemRenderers =
+            new List<UnityEngine.Renderer>();
+        internal readonly List<Studio.OCIChar> NewPivotCandidates = new List<Studio.OCIChar>();
         internal Studio.OCIChar SingleReplacement;
         internal Action RestoreBpLinks;
-        internal readonly System.Collections.Generic.List<LimbFit> Limbs = new System.Collections.Generic.List<LimbFit>();
-        internal readonly System.Collections.Generic.HashSet<Studio.OCIChar> HiddenTongues = new System.Collections.Generic.HashSet<Studio.OCIChar>();
-        internal readonly System.Collections.Generic.List<Studio.OCIChar> HiddenTeeth = new System.Collections.Generic.List<Studio.OCIChar>();
-        internal readonly System.Collections.Generic.List<ContactFit> Contacts = new System.Collections.Generic.List<ContactFit>();
-        internal readonly System.Collections.Generic.List<ArmFit> Arms = new System.Collections.Generic.List<ArmFit>();
+        internal readonly List<LimbFit> Limbs = new List<LimbFit>();
+        internal readonly HashSet<Studio.OCIChar> HiddenTongues = new HashSet<Studio.OCIChar>();
+        internal readonly List<Studio.OCIChar> HiddenTeeth = new List<Studio.OCIChar>();
+        internal readonly List<ContactFit> Contacts = new List<ContactFit>();
+        internal readonly List<ArmFit> Arms = new List<ArmFit>();
 
         /// <summary>场景刚读完时拍的景深快照：换人/驱动时间轴会让焦距跟着 FOV 变。</summary>
         internal PostProcessingDof.Snapshot Dof;

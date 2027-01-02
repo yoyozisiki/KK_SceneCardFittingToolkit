@@ -8,7 +8,7 @@ namespace KKPEHeightLock
     {
         internal static void ApplyLightLimits(ExportOptions o)
         {
-            if (!string.IsNullOrEmpty(o.GlobalSkinCard) && (o.ClampCharLight > 0 || o.MinCharLight > 0))
+            if (o.HasSkin && (o.ClampCharLight > 0 || o.MinCharLight > 0))
                 SetCharacterLight(o.MinCharLight, o.ClampCharLight);
             if (o.ModMapLightMax <= 0) return;
             try

@@ -87,19 +87,27 @@ namespace KKPEHeightLock
                     float hand = Quaternion.Angle(source.hand, after.hand);
                     bool fixWrist = ArmFlip.Mismatch(wrist, mid, hand, axis);
                     bool fixMid = ArmFlip.Mismatch(mid, wrist, hand, axis);
+                    // A displaced hand can twist both skin helpers before the visual IK pass.
+                    if (LimbFit.RepairedHand(actor, source.left))
+                    {
+                        fixWrist |= wrist>15f;
+                        fixMid |= mid>15f;
+                    }
                     string suffix = source.left ? "_L" : "_R";
                     if (fixWrist || fixMid)
                     {
                         var rig = actor.finalIK.references;
                         var palm = source.left ? rig.leftHand : rig.rightHand;
-                        var bone = palm.parent.Find((fixWrist ? "cf_d_wrist" : "cf_d_forearm02") + suffix);
-                        var delta = fixWrist ? source.wrist * Quaternion.Inverse(after.wrist)
-                                             : source.forearm * Quaternion.Inverse(after.forearm);
                         if (fixes.Count == 0 && !Hook(true)) throw new InvalidOperationException("找不到骨骼更新阶段");
-                        fixes.Add(new Correction { actor = actor, left = source.left, skin = bone, palm = palm,
-                            axis = source.axis, delta = delta });
+                        void Correct(string name, Quaternion before, Quaternion current)
+                        {
+                            fixes.Add(new Correction { actor=actor, left=source.left, skin=palm.parent.Find(name+suffix),
+                                palm=palm, axis=source.axis, delta=before*Quaternion.Inverse(current) });
+                        }
+                        if (fixWrist) Correct("cf_d_wrist",source.wrist,after.wrist);
+                        if (fixMid) Correct("cf_d_forearm02",source.forearm,after.forearm);
                     }
-                    string action = fixWrist ? "校正腕部" : fixMid ? "校正前臂" : "保持";
+                    string action = fixWrist && fixMid ? "校正腕部和前臂" : fixWrist ? "校正腕部" : fixMid ? "校正前臂" : "保持";
                     KKPEHeightLockPlugin.Log.LogInfo($"[手臂] female obj={key}{suffix} {action} 腕部差={wrist:F1}° 前臂差={mid:F1}° 手掌差={hand:F1}° 偏轴={axis:F1}°");
                 }
                 catch (Exception ex) { AutoExport.Log($"[手臂] obj={key} 检测失败 {ex.Message}"); }

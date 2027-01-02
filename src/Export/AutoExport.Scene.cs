@@ -17,6 +17,7 @@ namespace KKPEHeightLock
             public Studio.OCIChar Oci;
             public ArmFit Arms;
             public LimbFit Limbs;
+            public LimbReference Reference;
             public ContactFit Contact;
             public bool Visible;            // 当前帧是否显示（眼睛图标）
             public bool InTimeline;         // 存在显隐轨道
@@ -164,18 +165,47 @@ namespace KKPEHeightLock
             // Sample all originals at one rendered frame before any ChangeChara.
             if (o.CheckArmFlip || o.TestContactFit || o.LimbRetarget)
             {
+                if ((o.LimbRetarget || o.CheckArmFlip) && string.Equals(Path.GetFileName(scenePath), "021.png", StringComparison.OrdinalIgnoreCase) &&
+                    Mathf.Abs(ScenePlayerModule.TimelineDuration-32.13f)<0.001f)
+                {
+                    var left=slots.Find(x=>x.Key==414 && x.Oci.treeNodeObject.textName.Trim()=="F-Height 11");
+                    var right=slots.Find(x=>x.Key==541 && x.Oci.treeNodeObject.textName.Trim()=="F-Height 60");
+                    if (left!=null && right!=null)
+                    {
+                        var a=new LimbReference(left.Oci);
+                        var b=new LimbReference(right.Oci);
+                        if (a.Bind() && b.Bind())
+                        {
+                            var capture=LimbReference.Prepare(scenePath,new[]{a,b});
+                            while(capture.MoveNext()) yield return capture.Current;
+                            if(CancelRequested) yield break;
+                            a.ArmsOnly=b.ArmsOnly=!o.LimbRetarget;
+                            left.Reference=a;
+                            right.Reference=b;
+                        }
+                    }
+                }
                 yield return new WaitForEndOfFrame();
                 foreach (var original in slots)
                 {
-                    if (o.CheckArmFlip && (original.Visible || o.ReplaceHidden))
+                    if (original.Reference==null && o.CheckArmFlip && (original.Visible || o.ReplaceHidden))
                         original.Arms = ArmFit.Capture(original.Oci, original.Key);
-                    if (o.LimbRetarget && (original.Visible || o.ReplaceHidden))
-                        original.Limbs = LimbFit.Capture(original.Oci);
+                    if ((o.LimbRetarget || original.Reference!=null) && (original.Visible || o.ReplaceHidden))
+                        original.Limbs = LimbFit.Capture(original.Oci,original.Reference);
                     if (o.TestContactFit && original.Visible)
                         original.Contact = ContactFit.Capture(original.Oci, original.Key, o.HeadContactDistance, o.PelvisContactDistance);
                 }
                 yield return null;
             }
+
+            if (o.ReuseOriginalSkin)
+                foreach (var source in slots)
+                    if (source.Visible || o.ReplaceHidden)
+                    {
+                        var edits = SkinMaterialCache.ExtractFrom(source.Oci);
+                        if (edits.HasData) context.OriginalSkins[source.Oci] = edits;
+                        Log($"[原皮肤] female obj={source.Key} 材质数={edits.Materials.Count} BodyOver={edits.BodyOver?.Length ?? 0}");
+                    }
 
             foreach (var slot in slots)
             {
@@ -200,6 +230,8 @@ namespace KKPEHeightLock
                     var arms = slot.Arms;
                     context.RestoreBpLinks += BpAutoTarget.CaptureLinks(oci);
                     SceneUncensorFix.BeforeReplacement(oci);
+                    if (!ColliderBindingFix.HasPivots(oci.charInfo)) context.NewPivotCandidates.Add(oci);
+                    StudioBoneCache.Invalidate(oci.charInfo);
                     oci.ChangeChara(card);
                     // 换人后 KKS 有时不会应用卡里的 addMove（每件饰品的位置/旋转/缩放），
                     // 饰品会全贴在父节点原点 → 头发糊在脸上，这里按卡重写一遍。
@@ -226,7 +258,7 @@ namespace KKPEHeightLock
                     else byHidden++;
                     Log($"  female(obj {slot.Key}){(slot.Visible ? "" : (slot.InTimeline ? "·隐藏/在timeline" : "·隐藏"))} ← [{tag}] {NameOf(card)}");
                 }
-                catch (Exception e) { Log("替换出错：" + e.Message); }
+                catch (Exception e) { Log($"替换出错 obj={slot.Key}：" + e); }
                 yield return null;
             }
 

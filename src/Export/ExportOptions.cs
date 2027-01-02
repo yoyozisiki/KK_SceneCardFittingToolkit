@@ -83,6 +83,8 @@ namespace KKPEHeightLock
 
         /// <summary>全局 female 皮肤卡（绝对路径；空 = 不应用）。只套 face + body，体型另存另还原。</summary>
         public string GlobalSkinCard = "";
+        public bool ReuseOriginalSkin;
+        internal bool HasSkin => ReuseOriginalSkin || !string.IsNullOrEmpty(GlobalSkinCard);
 
         /// <summary>male 透明度：0 = 不处理，0~1 = 越小越透。</summary>
         public float MaleAlpha;

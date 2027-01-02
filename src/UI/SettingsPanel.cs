@@ -230,6 +230,10 @@ namespace KKPEHeightLock
         private static void DrawSkin()
         {
             GUILayout.Label(L10n.T("全局皮肤"), _section);
+            bool original = Cfg.ExportOriginalSkin.Value = GUILayout.Toggle(
+                Cfg.ExportOriginalSkin.Value, L10n.T("  复用原皮肤"), _toggle, GUILayout.Height(28));
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && !original;
             var path = PathFix.Read(Cfg.ExportGlobalSkinCard.Value);
             GUILayout.Label(string.IsNullOrEmpty(path) ? L10n.T("(未选择)") : ShortPath(path), _label);
             GUILayout.BeginHorizontal();
@@ -238,6 +242,7 @@ namespace KKPEHeightLock
             if (GUILayout.Button(L10n.T("清除"), _btn, GUILayout.Width(80), GUILayout.Height(28)))
                 Cfg.ExportGlobalSkinCard.Value = "";
             GUILayout.EndHorizontal();
+            GUI.enabled = enabled;
             Cfg.ExportAuditSkin.Value = GUILayout.Toggle(Cfg.ExportAuditSkin.Value,
                 L10n.T("录制前检查皮肤亮度并写入日志"), _toggle, GUILayout.Height(28));
             HLine();

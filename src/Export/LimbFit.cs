@@ -12,34 +12,45 @@ namespace KKPEHeightLock
         private readonly OCIChar actor;
         private readonly float time;
         private readonly NativeLimbRig rig;
+        private readonly LimbReference reference;
         private readonly Chain[] chains = new Chain[4];
 
         private static bool Female(OCIChar c) => c != null && c.sex == 1 && c.charInfo &&
             c.charInfo.chaFile?.parameter?.sex == 1 && c.finalIK && c.finalIK.references != null;
 
-        private LimbFit(OCIChar c)
+        private LimbFit(OCIChar c,LimbReference clip)
         {
             actor = c;
             time = ScenePlayerModule.TimelineTime;
+            reference=clip;
+            if(reference!=null) return;
             rig = new NativeLimbRig(c);
             for (int i = 0; i < 4; i++)
             {
                 var chain = new Chain();
                 if (!chain.Bind(c, i)) continue;
-                if (i >= 2) chain.CaptureCrossedKnee(c);
+                chain.CapturePose(c, i >= 2);
                 chains[i] = chain;
             }
         }
 
-        internal static LimbFit Capture(OCIChar c)
+        internal static LimbFit Capture(OCIChar c,LimbReference clip)
         {
-            try { return Female(c) ? new LimbFit(c) : null; }
+            try { return Female(c) ? new LimbFit(c,clip) : null; }
             catch (Exception) { return null; }
         }
 
         internal void Install()
         {
-            if (!Female(actor) || Mathf.Abs(time - ScenePlayerModule.TimelineTime) > 0.001f) return;
+            if (!Female(actor)) return;
+            // A full clip follows Timeline time even if the cursor moved during replacement.
+            if (reference==null && Mathf.Abs(time - ScenePlayerModule.TimelineTime) > 0.001f) return;
+            if(reference!=null)
+            {
+                if(reference.Bind() && ArmFit.Hook(true)) active.Add(this);
+                else AutoExport.Log("[四肢] 原卡动作无法绑定 "+actor.oiCharInfo.dicKey);
+                return;
+            }
             int count = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -62,13 +73,20 @@ namespace KKPEHeightLock
         }
 
         internal static bool Any => active.Count != 0;
+        internal static bool RepairedHand(OCIChar actor, bool left)
+        {
+            foreach (var fit in active)
+                if (fit.actor==actor) return fit.chains[left ? 0 : 1]?.Repaired==true;
+            return false;
+        }
         internal static void Forget(OCIChar c)
         {
             for (int i = active.Count - 1; i >= 0; i--)
                 if (c == null || active[i].actor == c)
                 {
                     foreach (var chain in active[i].chains) chain?.Restore();
-                    active[i].rig.Dispose();
+                    active[i].reference?.Restore();
+                    active[i].rig?.Dispose();
                     active.RemoveAt(i);
                 }
         }
@@ -76,15 +94,25 @@ namespace KKPEHeightLock
         internal static void RestoreAll()
         {
             foreach (var fit in active)
+            {
+                fit.reference?.Restore();
                 foreach (var chain in fit.chains) chain?.Restore();
+            }
         }
 
         internal static void Render()
         {
-            if (!Cfg.Enabled.Value || !Cfg.LimbRetarget.Value) return;
+            if (!Cfg.Enabled.Value) return;
             foreach (var fit in active)
             {
                 if (!Female(fit.actor) || !fit.actor.charInfo.visibleAll) continue;
+                if (fit.reference?.ArmsOnly == true)
+                {
+                    if (Cfg.ExportArmCheck.Value) fit.reference.Draw();
+                    continue;
+                }
+                if (!Cfg.LimbRetarget.Value) continue;
+                if (fit.reference!=null) { fit.reference.Draw(); continue; }
                 if (!fit.rig.Ready()) continue;
                 for (int k=0;k<4;k++) fit.chains[k]?.Solve();
             }
@@ -97,24 +125,31 @@ namespace KKPEHeightLock
             private Quaternion rawA,rawB,rawC,drawA,drawB,drawC;
             private bool drawn;
 
-            private Vector3 kneePole, footOffset;
-            private float legLength;
+            private Vector3 originalPole, originalOffset, originalTip, rawTip;
+            private Quaternion originalA, originalB;
+            private float length;
+            private bool repairTip, crossed;
+            internal bool Repaired => repairTip && drawn;
 
-            internal void CaptureCrossedKnee(OCIChar actor)
+            internal void CapturePose(OCIChar actor, bool leg)
             {
-                var r = actor.finalIK.references;
-                if (!r.leftThigh || !r.rightThigh || !r.leftCalf || !r.rightCalf) return;
-                var hips = r.rightThigh.position - r.leftThigh.position;
-                if (Vector3.Dot(r.rightCalf.position - r.leftCalf.position, hips) >= 0f) return;
-                var thigh = b.position - a.position;
-                var offset = c.position - a.position;
-                var bend = Vector3.ProjectOnPlane(thigh, offset);
-                if (bend.sqrMagnitude <= 0.04f * thigh.sqrMagnitude) return;
-                kneePole = root.InverseTransformDirection(bend.normalized);
-                footOffset = root.InverseTransformDirection(offset);
-                legLength = thigh.magnitude + Vector3.Distance(b.position, c.position);
+                originalTip=c.localPosition;
+                var inv=Quaternion.Inverse(root.rotation);
+                originalA=inv*a.rotation;
+                originalB=inv*b.rotation;
+                var upper=b.position-a.position;
+                var offset=c.position-a.position;
+                originalOffset=inv*offset;
+                length=upper.magnitude+Vector3.Distance(b.position,c.position);
+                var bend=Vector3.ProjectOnPlane(upper,offset);
+                if (bend.sqrMagnitude>0.04f*upper.sqrMagnitude) originalPole=inv*bend.normalized;
+                if (!leg) return;
+                var r=actor.finalIK.references;
+                if (!r.leftThigh || !r.rightThigh || !r.leftCalf || !r.rightCalf || !r.leftFoot || !r.rightFoot) return;
+                var hips=r.rightThigh.position-r.leftThigh.position;
+                crossed=Vector3.Dot(r.rightCalf.position-r.leftCalf.position,hips)<0f ||
+                    Vector3.Dot(r.rightFoot.position-r.leftFoot.position,hips)<0f;
             }
-
             internal bool Bind(OCIChar actor, int i)
             {
                 var r = actor.finalIK.references;
@@ -133,6 +168,7 @@ namespace KKPEHeightLock
 
             internal void BindNative(NativeLimbRig rig)
             {
+                repairTip=originalTip.sqrMagnitude>1e-6f && (c.localPosition-originalTip).sqrMagnitude>0.09f*originalTip.sqrMagnitude;
                 nativeA=rig.Bone(a);
                 nativeB=rig.Bone(b);
                 nativeC=rig.Bone(c);
@@ -143,18 +179,26 @@ namespace KKPEHeightLock
                 if (drawn || !root || !a || !b || !c || !a.gameObject.activeInHierarchy || !a.IsChildOf(root)) return;
                 var goal = nativeC.position;
                 var pole = Vector3.ProjectOnPlane(nativeB.position-nativeA.position, goal-nativeA.position).normalized;
-                // 交叉腿的复制骨架可能反向屈膝。脚还在起始姿势附近时沿用原卡膝向，离开后交回实时 IK。
-                if (legLength > 0f)
-                {
-                    float travel = (goal-nativeA.position-root.TransformDirection(footOffset)).magnitude / legLength;
-                    float blend = Mathf.InverseLerp(0.1f, 0.3f, travel);
-                    pole = Vector3.Slerp(root.TransformDirection(kneePole), pole, blend);
-                }
                 rawA=a.localRotation; rawB=b.localRotation; rawC=c.localRotation;
+                rawTip=c.localPosition;
+                if ((crossed || repairTip) && length>1e-5f)
+                {
+                    var travel=(goal-nativeA.position-root.rotation*originalOffset).magnitude/length;
+                    var blend=Mathf.InverseLerp(0.1f,0.3f,travel);
+                    if (originalPole!=Vector3.zero) pole=Vector3.Slerp(root.rotation*originalPole,pole,blend);
+                    // Rebuild the initial twist as well as the length. A direction-only
+                    // correction retains the roll of a displaced wrist or ankle.
+                    if (repairTip)
+                    {
+                        c.localPosition=originalTip;
+                        a.rotation=Quaternion.Slerp(root.rotation*originalA,nativeA.rotation,blend);
+                        b.rotation=Quaternion.Slerp(root.rotation*originalB,nativeB.rotation,blend);
+                    }
+                }
                 var start=a.position;
                 float l=Vector3.Distance(start,b.position), m=Vector3.Distance(b.position,c.position);
                 float d=Vector3.Distance(start,goal);
-                if (!(l>1e-5f && m>1e-5f && d<float.PositiveInfinity)) return;
+                if (!(l>1e-5f && m>1e-5f && d<float.PositiveInfinity)) { a.localRotation=rawA; b.localRotation=rawB; c.localPosition=rawTip; return; }
                 Place(start,goal,pole,l,m);
                 if (d < l+m && d > Mathf.Abs(l-m)) Refine(goal);
                 drawA=a.localRotation; drawB=b.localRotation;
@@ -238,6 +282,7 @@ namespace KKPEHeightLock
                 if (a && Quaternion.Angle(a.localRotation,drawA)<0.1f) a.localRotation=rawA;
                 if (b && Quaternion.Angle(b.localRotation,drawB)<0.1f) b.localRotation=rawB;
                 if (c && Quaternion.Angle(c.localRotation,drawC)<0.1f) c.localRotation=rawC;
+                if (repairTip && c && c.localPosition==originalTip) c.localPosition=rawTip;
             }
         }
     }

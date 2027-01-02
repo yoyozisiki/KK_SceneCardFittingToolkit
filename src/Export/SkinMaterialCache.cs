@@ -6,6 +6,12 @@ using UnityEngine;
 
 namespace KKPEHeightLock
 {
+    internal sealed class SkinSnapshot
+    {
+        internal readonly List<MatSnap> Materials = new List<MatSnap>();
+        internal byte[] BodyOver;
+        internal bool HasData => Materials.Count > 0 || BodyOver != null;
+    }
     /// <summary>
     /// 全局皮肤：把模板卡作者在 MaterialEditor 里做过的编辑缓存下来，再整份套到场景里所有 female 的身体/脸材质。
     ///
@@ -16,9 +22,9 @@ namespace KKPEHeightLock
     public static class SkinMaterialCache
     {
         private const string Magic = "KKSKIN01";
-        private const int Version = 14;    // 缓存格式/取材质规则变了就 +1，旧文件自动重建
+        private const int Version = 16;    // 缓存格式/取材质规则变了就 +1，旧文件自动重建
 
-        private static List<MatSnap> _cache;
+        private static SkinSnapshot _cache;
         private static string _cacheKey;
 
         public static string CachePathFor(string cardPath)
@@ -117,7 +123,7 @@ namespace KKPEHeightLock
             {
                 for (int f = 0; f < 5; f++) yield return null;
                 var snaps = ExtractFrom(temp);
-                if (snaps.Count > 0) Save(cardPath, snaps);
+                if (snaps.HasData) Save(cardPath, snaps);
                 else KKPEHeightLockPlugin.Log.LogWarning("SceneTools: 模板卡里没找到 cf_m_body / cf_m_face 的材质编辑记录");
             }
             else
@@ -143,9 +149,10 @@ namespace KKPEHeightLock
             }
         }
 
-        private static List<MatSnap> ExtractFrom(Studio.OCIChar src)
+        internal static SkinSnapshot ExtractFrom(Studio.OCIChar src)
         {
-            var list = new List<MatSnap>();
+            var skin = new SkinSnapshot { BodyOver = BodyOverlay.Read(src.charInfo) };
+            var list = skin.Materials;
             try
             {
                 var go = src.charInfo != null ? src.charInfo.gameObject : null;
@@ -160,29 +167,46 @@ namespace KKPEHeightLock
                     {
                         var mat = ms[m];
                         if (mat == null) continue;
-                        string key = SkinBase(mat.name);
-                        if (key == null) continue;
+                        string key = CleanName(mat.name);
+                        if (SkinBase(key) == null || list.Exists(x => string.Equals(x.name, key, StringComparison.OrdinalIgnoreCase))) continue;
 
-                        MaterialEditorBridge.CopyEdits(go, mat);     // 把该材质的编辑抓进 ME 的 CopyData
-                        var snap = MaterialEditorBridge.MakeSnap(key);   // 只取作者改过的属性
-                        if (snap != null && Find(list, key) == null) list.Add(snap);
+                        var snap = MaterialEditorBridge.Capture(go, mat, key);
+                        if (snap != null) list.Add(snap);
                     }
                 }
             }
             catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning("SceneTools: 提取皮肤材质失败：" + e.Message); }
-            return list;
+            return skin;
         }
 
         private static MatSnap Find(List<MatSnap> list, string key)
         {
-            if (key == null) return null;
-            for (int i = 0; i < list.Count; i++)
-                if (string.Equals(list[i].name, key, StringComparison.OrdinalIgnoreCase)) return list[i];
-            return null;
+            string kind = SkinBase(key);
+            if (kind == null) return null;
+            string layer = CopySuffix(key);
+            MatSnap sameLayer = null, primary = null, first = null;
+            foreach (var snap in list)
+            {
+                if (string.Equals(snap.name, key, StringComparison.OrdinalIgnoreCase)) return snap;
+                if (SkinBase(snap.name) != kind) continue;
+                string suffix = CopySuffix(snap.name);
+                if (sameLayer == null && string.Equals(suffix, layer, StringComparison.OrdinalIgnoreCase)) sameLayer = snap;
+                if (primary == null && suffix == null) primary = snap;
+                if (first == null) first = snap;
+            }
+            // 模板与目标的数字后缀可能不同。优先同编号副本，再回退到主材质。
+            return sameLayer ?? primary ?? first;
         }
 
-        private static void Save(string cardPath, List<MatSnap> snaps)
+        private static string CopySuffix(string name)
         {
+            int index = name.LastIndexOf(".MECopy", StringComparison.OrdinalIgnoreCase);
+            return index < 0 ? null : name.Substring(index);
+        }
+
+        private static void Save(string cardPath, SkinSnapshot skin)
+        {
+            var snaps = skin.Materials;
             var path = CachePathFor(cardPath);
             if (string.IsNullOrEmpty(path)) return;
             try
@@ -192,6 +216,8 @@ namespace KKPEHeightLock
                 {
                     w.Write(Magic);
                     w.Write(Version);
+                    w.Write(skin.BodyOver?.Length ?? 0);
+                    if (skin.BodyOver != null) w.Write(skin.BodyOver);
                     w.Write(snaps.Count);
                     for (int i = 0; i < snaps.Count; i++)
                     {
@@ -214,6 +240,16 @@ namespace KKPEHeightLock
                             var c = s.colors[k].Value;
                             w.Write(c.r); w.Write(c.g); w.Write(c.b); w.Write(c.a);
                         }
+                        w.Write(s.keywords.Count);
+                        foreach (var p in s.keywords) { w.Write(p.Key); w.Write(p.Value); }
+                        w.Write(s.vectors.Count);
+                        foreach (var p in s.vectors)
+                        {
+                            var v = p.Value;
+                            w.Write(p.Key); w.Write(v.x); w.Write(v.y); w.Write(v.z); w.Write(v.w);
+                        }
+                        w.Write(s.cubemaps.Count);
+                        foreach (var p in s.cubemaps) { w.Write(p.Key); w.Write(p.Value.Length); w.Write(p.Value); }
                         w.Write(s.textures.Count);
                         for (int k = 0; k < s.textures.Count; k++)
                         {
@@ -243,7 +279,7 @@ namespace KKPEHeightLock
             catch (Exception e) { KKPEHeightLockPlugin.Log.LogWarning("SceneTools: 写皮肤缓存失败：" + e.Message); }
         }
 
-        private static List<MatSnap> Load(string cardPath)
+        private static SkinSnapshot Load(string cardPath)
         {
             var path = CachePathFor(cardPath);
             if (string.IsNullOrEmpty(path) || !File.Exists(path)) return null;
@@ -253,8 +289,11 @@ namespace KKPEHeightLock
                 using (var r = new BinaryReader(fs))
                 {
                     if (r.ReadString() != Magic || r.ReadInt32() != Version) return null;
+                    int size = r.ReadInt32();
+                    if (size < 0 || size > fs.Length - fs.Position) return null;
+                    var skin = new SkinSnapshot { BodyOver = size > 0 ? r.ReadBytes(size) : null };
                     int n = r.ReadInt32();
-                    var list = new List<MatSnap>(n);
+                    var list = skin.Materials;
                     for (int i = 0; i < n; i++)
                     {
                         var s = new MatSnap();
@@ -274,6 +313,16 @@ namespace KKPEHeightLock
                                 new Color(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())));
                         }
 
+                        int kc = r.ReadInt32();
+                        for (int k = 0; k < kc; k++)
+                            s.keywords.Add(new KeyValuePair<string, bool>(r.ReadString(), r.ReadBoolean()));
+                        int vc = r.ReadInt32();
+                        for (int k = 0; k < vc; k++)
+                            s.vectors.Add(new KeyValuePair<string, Vector4>(r.ReadString(),
+                                new Vector4(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle())));
+                        int mc = r.ReadInt32();
+                        for (int k = 0; k < mc; k++)
+                            s.cubemaps.Add(new KeyValuePair<string, byte[]>(r.ReadString(), r.ReadBytes(r.ReadInt32())));
                         int tc = r.ReadInt32();
                         for (int k = 0; k < tc; k++)
                         {
@@ -289,7 +338,7 @@ namespace KKPEHeightLock
                         }
                         list.Add(s);
                     }
-                    return list;
+                    return skin;
                 }
             }
             catch (Exception e)
@@ -311,12 +360,74 @@ namespace KKPEHeightLock
                 _cache = Load(cardPath);
                 _cacheKey = cacheKey;
             }
-            if (_cache == null || _cache.Count == 0)
+            if (_cache == null || !_cache.HasData)
             {
                 KKPEHeightLockPlugin.Log.LogWarning("SceneTools: 皮肤缓存为空，跳过应用");
                 return;
             }
 
+            ApplyMaterials(_cache, null);
+        }
+
+        internal static void Apply(CardContext context)
+        {
+            if (context.Options.ReuseOriginalSkin) ApplyMaterials(null, context.OriginalSkins);
+            else ApplyToAll(context.Options.GlobalSkinCard);
+        }
+
+        private static void EnsureLayers(GameObject go, Renderer[] renderers, List<MatSnap> edits)
+        {
+            if (!edits.Exists(s => CopySuffix(s.name) != null)) return;
+            var originals = new Dictionary<Renderer, Material[]>();
+            foreach (var r in renderers)
+            {
+                if (r == null) continue;
+                var ms = r.sharedMaterials;
+                if (Array.Exists(ms, m => m && SkinBase(m.name) != null)) originals[r] = ms;
+            }
+            try
+            {
+                foreach (var pair in originals)
+                foreach (var primary in pair.Value)
+                {
+                    if (!primary || CopySuffix(primary.name) != null) continue;
+                    string kind = SkinBase(primary.name);
+                    if (kind == null) continue;
+                    foreach (var edit in edits)
+                    {
+                        string suffix = CopySuffix(edit.name);
+                        if (suffix == null || SkinBase(edit.name) != kind) continue;
+                        string target = CleanName(primary.name) + suffix;
+                        if (Array.Exists(pair.Key.sharedMaterials, m => m && string.Equals(CleanName(m.name), target, StringComparison.OrdinalIgnoreCase))) continue;
+                        if (!MaterialEditorBridge.AddLayer(go, primary))
+                        {
+                            AutoExport.Log("[皮肤副本] 无法创建 " + target);
+                            break;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                // ME 5.0 建层时会克隆脸和身体。保留新增槽，将原槽重新接回游戏更新遮罩的材质。
+                foreach (var pair in originals)
+                {
+                    var ms = pair.Key.sharedMaterials;
+                    bool changed = false;
+                    for (int i = 0; i < pair.Value.Length && i < ms.Length; i++)
+                    {
+                        var old = pair.Value[i];
+                        if (!old || !ms[i] || old == ms[i] || CleanName(ms[i].name) != CleanName(old.name)) continue;
+                        ms[i] = old;
+                        changed = true;
+                    }
+                    if (changed) pair.Key.sharedMaterials = ms;
+                }
+            }
+        }
+
+        private static void ApplyMaterials(SkinSnapshot template, Dictionary<Studio.OCIChar, SkinSnapshot> originals)
+        {
             var studio = Singleton<Studio.Studio>.Instance;
             if (studio == null || studio.dicObjectCtrl == null) return;
 
@@ -326,12 +437,18 @@ namespace KKPEHeightLock
             {
                 var oc = kv.Value as Studio.OCIChar;
                 if (oc == null || oc.sex != 1 || oc.charInfo == null) continue;
+                var skin = template;
+                if (originals != null && !originals.TryGetValue(oc, out skin)) continue;
                 try
                 {
                     // 与 ME 的角色材质路径一致。读取 Renderer.materials 会克隆身体材质，
                     // 导致游戏通过 customMatBody 更新的服装遮罩无法传递到渲染器。
+                    BodyOverlay.Apply(oc.charInfo, skin.BodyOver);
+                    var edits = skin.Materials;
+                    if (edits.Count == 0) continue;
                     var go = oc.charInfo.gameObject;
                     var rs = oc.charInfo.GetComponentsInChildren<Renderer>(true);
+                    EnsureLayers(go, rs, edits);
                     for (int i = 0; i < rs.Length; i++)
                     {
                         var r = rs[i];
@@ -342,8 +459,8 @@ namespace KKPEHeightLock
                         {
                             var mat = ms[m];
                             if (mat == null) continue;
-                            string key = SkinBase(mat.name);
-                            var snap = Find(_cache, key);
+                            string key = CleanName(mat.name);
+                            var snap = Find(edits, key);
                             if (snap == null) continue;
                             ApplyOne(go, mat, snap);
                             if (mat.name.IndexOf(".MECopy", StringComparison.OrdinalIgnoreCase) >= 0)

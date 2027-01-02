@@ -23,6 +23,9 @@ namespace KKPEHeightLock
         public int? renderQueue;
         public List<KeyValuePair<string, float>> floats = new List<KeyValuePair<string, float>>();
         public List<KeyValuePair<string, Color>> colors = new List<KeyValuePair<string, Color>>();
+        public List<KeyValuePair<string, bool>> keywords = new List<KeyValuePair<string, bool>>();
+        public List<KeyValuePair<string, Vector4>> vectors = new List<KeyValuePair<string, Vector4>>();
+        public List<KeyValuePair<string, byte[]>> cubemaps = new List<KeyValuePair<string, byte[]>>();
         public List<TexSnap> textures = new List<TexSnap>();
     }
 
@@ -43,8 +46,9 @@ namespace KKPEHeightLock
 
         private static bool _init;
         private static object _charEnum;
-        private static MethodInfo _copyEdits, _setShader, _setQueue, _setFloat, _setColor,
-                                  _setTexture, _setTexOffset, _setTexScale;
+        private static MethodInfo _copyEdits, _copyRemove, _setShader, _setQueue, _setFloat, _setColor,
+                                  _setKeyword, _setVector, _setCubemap, _setTexture, _setTexOffset, _setTexScale;
+        private static FieldInfo _clipboard;
         private static object _copyData;
         private static IDictionary _loadedShaders;
         private static FieldInfo _shaderField;
@@ -107,9 +111,13 @@ namespace KKPEHeightLock
                     int n = m.GetParameters().Length;
                     var ps = m.GetParameters();
                     if (m.Name == "MaterialCopyEdits" && n == 4) _copyEdits = m;
+                    else if (m.Name == "MaterialCopyRemove" && n == 4) _copyRemove = m;
                     else if (m.Name == "SetMaterialShader" && n == 6) _setShader = m;
                     else if (m.Name == "SetMaterialShaderRenderQueue" && n == 6) _setQueue = m;
                     else if (m.Name == "SetMaterialFloatProperty" && n == 7) _setFloat = m;
+                    else if (m.Name == "SetMaterialKeywordProperty" && n == 7) _setKeyword = m;
+                    else if (m.Name == "SetMaterialVectorProperty" && n == 7) _setVector = m;
+                    else if (m.Name == "SetMaterialCubemap" && n == 6 && ps[4].ParameterType == typeof(byte[])) _setCubemap = m;
                     else if (m.Name == "SetMaterialColorProperty" && n == 7) _setColor = m;
                     else if (m.Name == "SetMaterialTexture" && n == 6 && ps[4].ParameterType == typeof(byte[])) _setTexture = m;
                     else if (m.Name == "SetMaterialTextureOffset" && n == 7 && ps[4].ParameterType == typeof(Vector2)) _setTexOffset = m;
@@ -125,8 +133,8 @@ namespace KKPEHeightLock
                 var baseType = t.Assembly.GetType("MaterialEditorAPI.MaterialEditorPluginBase", false);
                 if (baseType != null)
                 {
-                    var cd = baseType.GetField("CopyData", BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
-                    _copyData = cd != null ? cd.GetValue(null) : null;
+                    _clipboard = baseType.GetField("CopyData", BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
+                    _copyData = _clipboard == null ? null : Activator.CreateInstance(_clipboard.FieldType);
                     var ls = baseType.GetField("LoadedShaders", BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
                     _loadedShaders = ls != null ? ls.GetValue(null) as IDictionary : null;
                 }
@@ -158,17 +166,34 @@ namespace KKPEHeightLock
             return _lastCtrl;
         }
 
-        /// <summary>把源材质的编辑抓进 CopyData（等价 MaterialEditor 的 Copy Edits）。</summary>
-        internal static void CopyEdits(GameObject go, Material mat)
+        // ME 的 Copy Edits 会先清空静态剪贴板。只在同步调用期间借用入口。
+        internal static MatSnap Capture(GameObject go, Material mat, string name)
         {
             var ctrl = Controller(go);
-            if (ctrl == null || _copyEdits == null || _charEnum == null) return;
-            try { _copyEdits.Invoke(ctrl, new object[] { 0, _charEnum, mat, go }); }
-            catch (Exception) { }
+            if (ctrl == null || _copyEdits == null || _charEnum == null || _copyData == null) return null;
+            var previous = _clipboard.GetValue(null);
+            try
+            {
+                _clipboard.SetValue(null, _copyData);
+                _copyEdits.Invoke(ctrl, new object[] { 0, _charEnum, mat, go });
+                return MakeSnap(name);
+            }
+            catch (Exception e) { AutoExport.Log("CopyEdits failed: " + e.GetBaseException().Message); return null; }
+            finally { _clipboard.SetValue(null, previous); }
+        }
+
+        internal static bool AddLayer(GameObject go, Material primary)
+        {
+            // MaterialCopyRemove 对副本执行删除，只允许传入主层。
+            if (primary.name.IndexOf(".MECopy", StringComparison.OrdinalIgnoreCase) >= 0) return false;
+            var ctrl = Controller(go);
+            if (ctrl == null || _copyRemove == null || _charEnum == null) return false;
+            try { _copyRemove.Invoke(ctrl, new object[] { 0, _charEnum, primary, go }); return true; }
+            catch (Exception e) { AutoExport.Log("Skin layer: " + e.GetBaseException().Message); return false; }
         }
 
         /// <summary>读 CopyData → MatSnap。没有记录返回 null。</summary>
-        internal static MatSnap MakeSnap(string name)
+        private static MatSnap MakeSnap(string name)
         {
             if (_copyData == null) return null;
             try
@@ -189,31 +214,11 @@ namespace KKPEHeightLock
                         break;
                     }
 
-                var floats = Get(t, "MaterialFloatPropertyList");
-                if (floats != null)
-                    foreach (var it in floats)
-                    {
-                        var ft = it.GetType();
-                        var fp = ft.GetField("Property");
-                        var fv = ft.GetField("Value");
-                        if (fp == null || fv == null) continue;
-                        var p = fp.GetValue(it) as string;
-                        if (string.IsNullOrEmpty(p)) continue;
-                        s.floats.Add(new KeyValuePair<string, float>(p, (float)fv.GetValue(it)));
-                    }
-
-                var colors = Get(t, "MaterialColorPropertyList");
-                if (colors != null)
-                    foreach (var it in colors)
-                    {
-                        var ft = it.GetType();
-                        var fp = ft.GetField("Property");
-                        var fv = ft.GetField("Value");
-                        if (fp == null || fv == null) continue;
-                        var p = fp.GetValue(it) as string;
-                        if (string.IsNullOrEmpty(p)) continue;
-                        s.colors.Add(new KeyValuePair<string, Color>(p, (Color)fv.GetValue(it)));
-                    }
+                ReadProperties(t, "MaterialFloatPropertyList", s.floats);
+                ReadProperties(t, "MaterialColorPropertyList", s.colors);
+                ReadProperties(t, "MaterialKeywordPropertyList", s.keywords);
+                ReadProperties(t, "MaterialVectorPropertyList", s.vectors);
+                ReadProperties(t, "MaterialCubemapPropertyList", s.cubemaps, "Data");
 
                 var texs = Get(t, "MaterialTexturePropertyList");
                 if (texs != null)
@@ -235,11 +240,25 @@ namespace KKPEHeightLock
                         s.textures.Add(tx);
                     }
 
-                if (string.IsNullOrEmpty(s.shader) && s.floats.Count == 0
+                if (string.IsNullOrEmpty(s.shader) && !s.renderQueue.HasValue && s.floats.Count == 0
+                    && s.keywords.Count == 0 && s.vectors.Count == 0 && s.cubemaps.Count == 0
                     && s.colors.Count == 0 && s.textures.Count == 0) return null;
                 return s;
             }
-            catch (Exception) { return null; }
+            catch (Exception e) { AutoExport.Log("Skin snapshot " + name + ": " + e.Message); return null; }
+        }
+
+        private static void ReadProperties<T>(Type t, string field, List<KeyValuePair<string, T>> values, string member = "Value")
+        {
+            var items = Get(t, field);
+            if (items == null) return;
+            foreach (var item in items)
+            {
+                var type = item.GetType();
+                string key = type.GetField("Property", F)?.GetValue(item) as string;
+                if (!string.IsNullOrEmpty(key) && type.GetField(member, F)?.GetValue(item) is T value)
+                    values.Add(new KeyValuePair<string, T>(key, value));
+            }
         }
 
         private static IEnumerable Get(Type t, string field)
@@ -264,18 +283,24 @@ namespace KKPEHeightLock
                     try { _setQueue.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.renderQueue.Value, go, true }); }
                     catch (Exception) { }
 
-                for (int i = 0; i < s.floats.Count; i++)
-                    try { _setFloat.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.floats[i].Key, s.floats[i].Value, go, true }); }
-                    catch (Exception) { }
-
-                for (int i = 0; i < s.colors.Count; i++)
-                    try
+                void Write<T>(MethodInfo setter, List<KeyValuePair<string, T>> values, bool setProperty = true)
+                {
+                    foreach (var pair in values)
                     {
-                        var c = s.colors[i].Value;
-                        if (s.colors[i].Key.IndexOf("color", StringComparison.OrdinalIgnoreCase) >= 0) c.a = 1f;
-                        _setColor.Invoke(ctrl, new object[] { 0, _charEnum, mat, s.colors[i].Key, c, go, true });
+                        try
+                        {
+                            var args = setProperty ? new object[] { 0, _charEnum, mat, pair.Key, pair.Value, go, true }
+                                                   : new object[] { 0, _charEnum, mat, pair.Key, pair.Value, go };
+                            setter.Invoke(ctrl, args);
+                        }
+                        catch (Exception e) { AutoExport.Log($"Skin {mat.name}/{pair.Key}: {e.GetBaseException().Message}"); }
                     }
-                    catch (Exception) { }
+                }
+                Write(_setFloat, s.floats);
+                Write(_setColor, s.colors);
+                Write(_setVector, s.vectors);
+                Write(_setCubemap, s.cubemaps, false);
+                Write(_setKeyword, s.keywords);
 
                 for (int i = 0; i < s.textures.Count; i++)
                 {

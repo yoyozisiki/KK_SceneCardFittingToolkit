@@ -78,7 +78,7 @@ namespace KKPEHeightLock
             if (AutoExport.CancelRequested) { AutoExport.HoldTimeline = false; c.Aborted = true; yield break; }
             ExportOptions o = c.Options;
 
-            c.ClampLight = o.ModMapLightMax > 0f || (!string.IsNullOrEmpty(o.GlobalSkinCard)
+            c.ClampLight = o.ModMapLightMax > 0f || (o.HasSkin
                 && (o.ClampCharLight > 0f || o.MinCharLight > 0f));
             if (c.ClampLight)
             {
@@ -173,7 +173,7 @@ namespace KKPEHeightLock
             yield return null;
 
             // 上面只是不让「新动骨再被自动登记」；场景里已经登记好的那份绑定还在。
-            // 这里只清理服装、饰品和头发动骨，保留 J694 对身体动骨的原生绑定。
+            ColliderBindingFix.DetachNewPivots(c.NewPivotCandidates);
             // 动骨保持启用、照常摆动，角色自身的碰撞体保留 → 不穿模、不冻结、不动 male。
             AutoExport.SetPhase("断开衣服动骨的外部碰撞体…");
             try { AutoExport.DetachClothColliders(); }
@@ -293,17 +293,17 @@ namespace KKPEHeightLock
         public IEnumerator Run(CardContext c)
         {
             ExportOptions o = c.Options;
-            bool hasSkin = !string.IsNullOrEmpty(o.GlobalSkinCard);
+            bool hasSkin = o.ReuseOriginalSkin ? c.OriginalSkins.Count > 0 : o.HasSkin;
 
             if (hasSkin)
             {
                 AutoExport.SetPhase("应用全局皮肤…");
-                try { SkinMaterialCache.ApplyToAll(o.GlobalSkinCard); }
+                try { SkinMaterialCache.Apply(c); }
                 catch (Exception e) { AutoExport.Log("应用全局皮肤失败：" + e.Message); }
 
                 yield return null;
                 yield return null;
-                try { SkinMaterialCache.ApplyToAll(o.GlobalSkinCard, true); }
+                try { SkinMaterialCache.Apply(c); }
                 catch (Exception e) { AutoExport.Log("应用全局皮肤（二次）失败：" + e.Message); }
                 yield return null;
             }
@@ -339,7 +339,7 @@ namespace KKPEHeightLock
             // 这里补最后一笔，保证开录时用的就是模板材质。
             if (hasSkin)
             {
-                try { SkinMaterialCache.ApplyToAll(o.GlobalSkinCard, true); }
+                try { SkinMaterialCache.Apply(c); }
                 catch (Exception e) { AutoExport.Log("应用全局皮肤（收尾）失败：" + e.Message); }
                 yield return null;
                 yield return null;
@@ -383,7 +383,9 @@ namespace KKPEHeightLock
             }
             if (c.DidReplace)
             {
+                ColliderBindingFix.DetachNewPivots(c.NewPivotCandidates);
                 SceneVisibility.ApplyItems(c.HiddenItemRenderers);
+                SceneVisibility.OrderCameraFrame(Singleton<Studio.Studio>.Instance);
                 SceneVisibility.ApplyTongues(c.HiddenTongues);
             }
             else SceneVisibility.RestoreScene(Singleton<Studio.Studio>.Instance);
