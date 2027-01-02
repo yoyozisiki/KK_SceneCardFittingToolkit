@@ -165,24 +165,20 @@ namespace KKPEHeightLock
             // Sample all originals at one rendered frame before any ChangeChara.
             if (o.CheckArmFlip || o.TestContactFit || o.LimbRetarget)
             {
-                if ((o.LimbRetarget || o.CheckArmFlip) && string.Equals(Path.GetFileName(scenePath), "021.png", StringComparison.OrdinalIgnoreCase) &&
-                    Mathf.Abs(ScenePlayerModule.TimelineDuration-32.13f)<0.001f)
+                if (o.LimbRetarget && ScenePlayerModule.TimelineHasContent && ScenePlayerModule.TimelineDuration>0)
                 {
-                    var left=slots.Find(x=>x.Key==414 && x.Oci.treeNodeObject.textName.Trim()=="F-Height 11");
-                    var right=slots.Find(x=>x.Key==541 && x.Oci.treeNodeObject.textName.Trim()=="F-Height 60");
-                    if (left!=null && right!=null)
+                    var clips = new List<LimbReference>();
+                    foreach (var slot in slots)
                     {
-                        var a=new LimbReference(left.Oci);
-                        var b=new LimbReference(right.Oci);
-                        if (a.Bind() && b.Bind())
-                        {
-                            var capture=LimbReference.Prepare(scenePath,new[]{a,b});
-                            while(capture.MoveNext()) yield return capture.Current;
-                            if(CancelRequested) yield break;
-                            a.ArmsOnly=b.ArmsOnly=!o.LimbRetarget;
-                            left.Reference=a;
-                            right.Reference=b;
-                        }
+                        if (!slot.Visible && !o.ReplaceHidden) continue;
+                        slot.Reference = LimbReference.Create(slot.Oci);
+                        if (slot.Reference != null) clips.Add(slot.Reference);
+                    }
+                    if (clips.Count>0)
+                    {
+                        var capture=LimbReference.Prepare(scenePath,clips.ToArray());
+                        while(capture.MoveNext()) yield return capture.Current;
+                        if (CancelRequested) yield break;
                     }
                 }
                 yield return new WaitForEndOfFrame();
@@ -190,7 +186,7 @@ namespace KKPEHeightLock
                 {
                     if (original.Reference==null && o.CheckArmFlip && (original.Visible || o.ReplaceHidden))
                         original.Arms = ArmFit.Capture(original.Oci, original.Key);
-                    if ((o.LimbRetarget || original.Reference!=null) && (original.Visible || o.ReplaceHidden))
+                    if (o.LimbRetarget && (original.Visible || o.ReplaceHidden))
                         original.Limbs = LimbFit.Capture(original.Oci,original.Reference);
                     if (o.TestContactFit && original.Visible)
                         original.Contact = ContactFit.Capture(original.Oci, original.Key, o.HeadContactDistance, o.PelvisContactDistance);

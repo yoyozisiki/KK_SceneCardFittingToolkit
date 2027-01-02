@@ -23,13 +23,13 @@ namespace KKPEHeightLock
             actor = c;
             time = ScenePlayerModule.TimelineTime;
             reference=clip;
-            if(reference!=null) return;
-            rig = new NativeLimbRig(c);
+
+            if (clip==null) rig = new NativeLimbRig(c);
             for (int i = 0; i < 4; i++)
             {
                 var chain = new Chain();
                 if (!chain.Bind(c, i)) continue;
-                chain.CapturePose(c, i >= 2);
+                if (clip==null) chain.CapturePose(c, i >= 2);
                 chains[i] = chain;
             }
         }
@@ -45,12 +45,7 @@ namespace KKPEHeightLock
             if (!Female(actor)) return;
             // A full clip follows Timeline time even if the cursor moved during replacement.
             if (reference==null && Mathf.Abs(time - ScenePlayerModule.TimelineTime) > 0.001f) return;
-            if(reference!=null)
-            {
-                if(reference.Bind() && ArmFit.Hook(true)) active.Add(this);
-                else AutoExport.Log("[四肢] 原卡动作无法绑定 "+actor.oiCharInfo.dicKey);
-                return;
-            }
+            reference?.BindHips();
             int count = 0;
             for (int i = 0; i < 4; i++)
             {
@@ -60,25 +55,20 @@ namespace KKPEHeightLock
                     chains[i] = null;
                     continue;
                 }
+                if (reference!=null && i<2) chain.BindSkin(i);
                 count++;
             }
             if (count == 0 || !ArmFit.Hook(true)) return;
             try
             {
-                rig.Install();
-                foreach (var chain in chains) chain?.BindNative(rig);
+                rig?.Install();
+                if (rig!=null) foreach (var chain in chains) chain?.BindNative(rig);
                 active.Add(this);
             }
-            catch (Exception) { rig.Dispose(); }
+            catch (Exception e) { rig?.Dispose(); AutoExport.Log("[IK] "+e.Message); }
         }
 
         internal static bool Any => active.Count != 0;
-        internal static bool RepairedHand(OCIChar actor, bool left)
-        {
-            foreach (var fit in active)
-                if (fit.actor==actor) return fit.chains[left ? 0 : 1]?.Repaired==true;
-            return false;
-        }
         internal static void Forget(OCIChar c)
         {
             for (int i = active.Count - 1; i >= 0; i--)
@@ -106,15 +96,9 @@ namespace KKPEHeightLock
             foreach (var fit in active)
             {
                 if (!Female(fit.actor) || !fit.actor.charInfo.visibleAll) continue;
-                if (fit.reference?.ArmsOnly == true)
-                {
-                    if (Cfg.ExportArmCheck.Value) fit.reference.Draw();
-                    continue;
-                }
-                if (!Cfg.LimbRetarget.Value) continue;
-                if (fit.reference!=null) { fit.reference.Draw(); continue; }
-                if (!fit.rig.Ready()) continue;
-                for (int k=0;k<4;k++) fit.chains[k]?.Solve();
+                if (!Cfg.LimbRetarget.Value || (fit.rig!=null && !fit.rig.Ready())) continue;
+                fit.reference?.DrawHips();
+                for (int k=0;k<4;k++) fit.chains[k]?.Solve(fit.reference,k);
             }
         }
 
@@ -123,20 +107,17 @@ namespace KKPEHeightLock
             private Transform a,b,c,root;
             private Transform nativeA,nativeB,nativeC;
             private Quaternion rawA,rawB,rawC,drawA,drawB,drawC;
-            private bool drawn;
+            private bool drawn, skinDrawn;
+            private Transform[] skin;
+            private Quaternion[] saved, rendered;
 
-            private Vector3 originalPole, originalOffset, originalTip, rawTip;
-            private Quaternion originalA, originalB;
+            private Vector3 originalPole, originalOffset;
             private float length;
-            private bool repairTip, crossed;
-            internal bool Repaired => repairTip && drawn;
+            private bool crossed;
 
             internal void CapturePose(OCIChar actor, bool leg)
             {
-                originalTip=c.localPosition;
                 var inv=Quaternion.Inverse(root.rotation);
-                originalA=inv*a.rotation;
-                originalB=inv*b.rotation;
                 var upper=b.position-a.position;
                 var offset=c.position-a.position;
                 originalOffset=inv*offset;
@@ -166,47 +147,70 @@ namespace KKPEHeightLock
                     && a.GetComponentsInChildren<ChaControl>(true).Length == 0;
             }
 
+            internal void BindSkin(int side)
+            {
+                skin=LimbReference.ArmSkin(a,b,side);
+                saved=new Quaternion[skin.Length];
+                rendered=new Quaternion[skin.Length];
+            }
+
             internal void BindNative(NativeLimbRig rig)
             {
-                repairTip=originalTip.sqrMagnitude>1e-6f && (c.localPosition-originalTip).sqrMagnitude>0.09f*originalTip.sqrMagnitude;
                 nativeA=rig.Bone(a);
                 nativeB=rig.Bone(b);
                 nativeC=rig.Bone(c);
             }
 
-            internal void Solve()
+            internal void Solve(LimbReference clip, int index)
             {
                 if (drawn || !root || !a || !b || !c || !a.gameObject.activeInHierarchy || !a.IsChildOf(root)) return;
-                var goal = nativeC.position;
-                var pole = Vector3.ProjectOnPlane(nativeB.position-nativeA.position, goal-nativeA.position).normalized;
-                rawA=a.localRotation; rawB=b.localRotation; rawC=c.localRotation;
-                rawTip=c.localPosition;
-                if ((crossed || repairTip) && length>1e-5f)
+                Vector3 goal, pole;
+                if (clip!=null) clip.Target(index,out goal,out pole);
+                else
                 {
-                    var travel=(goal-nativeA.position-root.rotation*originalOffset).magnitude/length;
-                    var blend=Mathf.InverseLerp(0.1f,0.3f,travel);
-                    if (originalPole!=Vector3.zero) pole=Vector3.Slerp(root.rotation*originalPole,pole,blend);
-                    // Rebuild the initial twist as well as the length. A direction-only
-                    // correction retains the roll of a displaced wrist or ankle.
-                    if (repairTip)
+                    goal=nativeC.position;
+                    pole=Vector3.ProjectOnPlane(nativeB.position-nativeA.position,goal-nativeA.position).normalized;
+                    if (crossed && length>1e-5f && originalPole!=Vector3.zero)
                     {
-                        c.localPosition=originalTip;
-                        a.rotation=Quaternion.Slerp(root.rotation*originalA,nativeA.rotation,blend);
-                        b.rotation=Quaternion.Slerp(root.rotation*originalB,nativeB.rotation,blend);
+                        var travel=(goal-nativeA.position-root.rotation*originalOffset).magnitude/length;
+                        pole=Vector3.Slerp(root.rotation*originalPole,pole,Mathf.InverseLerp(0.1f,0.3f,travel));
                     }
                 }
+                // Only rotate an existing chain. Preserve the target direction at full extension.
                 var start=a.position;
                 float l=Vector3.Distance(start,b.position), m=Vector3.Distance(b.position,c.position);
                 float d=Vector3.Distance(start,goal);
-                if (!(l>1e-5f && m>1e-5f && d<float.PositiveInfinity)) { a.localRotation=rawA; b.localRotation=rawB; c.localPosition=rawTip; return; }
-                Place(start,goal,pole,l,m);
-                if (d < l+m && d > Mathf.Abs(l-m)) Refine(goal);
-                drawA=a.localRotation; drawB=b.localRotation;
-                c.rotation=nativeC.rotation;
-                drawC=c.localRotation;
-                drawn=true;
+                if (!(l>1e-5f && m>1e-5f && d>1e-5f && d>=Mathf.Abs(l-m))) return;
+                bool straight=d>=l+m;
+                if (straight) goal=start+(goal-start)*((l+m)/d);
+                rawA=a.localRotation; rawB=b.localRotation; rawC=c.localRotation;
+                try
+                {
+                    // Use the shortest swing from each source segment, avoiding extra axial twist.
+                    a.rotation=clip!=null ? clip.Turn(index,0) : nativeA.rotation;
+                    var lower=clip!=null ? clip.Turn(index,1) : nativeB.rotation;
+                    Place(start,goal,pole,l,m,lower,straight);
+                    Refine(goal);
+                    // Non-uniform scale can invalidate the triangle estimate. Roll back failed attempts.
+                    if (!((goal-c.position).sqrMagnitude<=1e-8f)) return;
+                    c.rotation=clip!=null ? clip.Turn(index,2) : nativeC.rotation;
+                    drawA=a.localRotation; drawB=b.localRotation; drawC=c.localRotation;
+                    drawn=true;
+                    if (skin==null || !Cfg.ExportArmCheck.Value) return;
+                    // Studio computed twist helpers before the solve. Update rotations only.
+                    for(int i=0;i<skin.Length;i++)
+                    {
+                        if(!skin[i]) continue;
+                        saved[i]=skin[i].localRotation;
+                        skin[i].localRotation=rendered[i]=clip.Turn(index,3+i);
+                    }
+                    skinDrawn=true;
+                }
+                finally
+                {
+                    if (!drawn) { a.localRotation=rawA; b.localRotation=rawB; c.localRotation=rawC; }
+                }
             }
-
             // Work in the upper joint's parent frame so rotating it preserves radius
             // even under non-uniform scale. Bend the lower joint to match the radius,
             // then align the direction. The transpose carries the radial gradient
@@ -246,18 +250,16 @@ namespace KKPEHeightLock
                 }
             }
 
-            private void Place(Vector3 start, Vector3 goal, Vector3 pole, float l, float m)
+            private void Place(Vector3 start, Vector3 goal, Vector3 pole, float l, float m, Quaternion lower, bool straight)
             {
                 float d=Vector3.Distance(start,goal);
                 // The shoulder/hip belongs to the already aligned body. Only rotate the
-                // two limb segments. Project the old endpoint onto the reachable shell.
-                var axis = d > 1e-5f ? (goal - start) / d : (c.position - start).normalized;
-                if (axis.sqrMagnitude < 0.5f) axis = (b.position - start).normalized;
-                float reach = Mathf.Clamp(d, Mathf.Abs(l - m), l + m);
+                // two limb segments.
+                var axis = (goal-start)/d;
                 Vector3 mid;
-                if (reach >= l + m)
+                if (straight)
                     mid = start + axis * l;
-                else if (reach <= Mathf.Abs(l - m))
+                else if (d <= Mathf.Abs(l - m))
                     mid = start + axis * (l >= m ? l : -l);
                 else
                 {
@@ -267,22 +269,26 @@ namespace KKPEHeightLock
                         bend = Vector3.ProjectOnPlane(b.position - start, axis).normalized;
                     if (bend.sqrMagnitude < 0.5f)
                         bend = Vector3.Cross(axis, Mathf.Abs(axis.y) < 0.9f ? Vector3.up : Vector3.right).normalized;
-                    float along = (l*l - m*m + reach*reach) / (2f*reach);
+                    float along = (l*l - m*m + d*d) / (2f*d);
                     mid = start + axis*along + bend*Mathf.Sqrt(Mathf.Max(0f, l*l - along*along));
                 }
-                var tip = start + axis * reach;
                 a.rotation = Quaternion.FromToRotation(b.position - start, mid - start) * a.rotation;
-                b.rotation = Quaternion.FromToRotation(c.position - b.position, tip - b.position) * b.rotation;
+                b.rotation = lower;
+                b.rotation = Quaternion.FromToRotation(c.position - b.position, goal - b.position) * lower;
             }
 
             internal void Restore()
             {
                 if (!drawn) return;
                 drawn=false;
+                if (skinDrawn)
+                    for(int i=0;i<skin.Length;i++)
+                        if (skin[i] && Quaternion.Angle(skin[i].localRotation,rendered[i])<0.1f)
+                            skin[i].localRotation=saved[i];
+                skinDrawn=false;
                 if (a && Quaternion.Angle(a.localRotation,drawA)<0.1f) a.localRotation=rawA;
                 if (b && Quaternion.Angle(b.localRotation,drawB)<0.1f) b.localRotation=rawB;
                 if (c && Quaternion.Angle(c.localRotation,drawC)<0.1f) c.localRotation=rawC;
-                if (repairTip && c && c.localPosition==originalTip) c.localPosition=rawTip;
             }
         }
     }

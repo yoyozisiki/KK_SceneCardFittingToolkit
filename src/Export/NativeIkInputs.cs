@@ -58,6 +58,18 @@ namespace KKPEHeightLock
             }
         }
 
+        internal bool HasPinnedEnds()
+        {
+            foreach (var link in positions.Values)
+            {
+                if (!link.Active || !link.child.IsChildOf(root) || link.parent.IsChildOf(root)) continue;
+                var name=link.child.name;
+                if (name=="cf_t_hand_L(work)" || name=="cf_t_hand_R(work)" ||
+                    name=="cf_t_leg_L(work)" || name=="cf_t_leg_R(work)") return true;
+            }
+            return false;
+        }
+
         // Strip only the tool's replacement-time correction, leaving subsequent animation intact.
         internal void Install()
         {

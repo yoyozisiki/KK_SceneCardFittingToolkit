@@ -87,12 +87,6 @@ namespace KKPEHeightLock
                     float hand = Quaternion.Angle(source.hand, after.hand);
                     bool fixWrist = ArmFlip.Mismatch(wrist, mid, hand, axis);
                     bool fixMid = ArmFlip.Mismatch(mid, wrist, hand, axis);
-                    // A displaced hand can twist both skin helpers before the visual IK pass.
-                    if (LimbFit.RepairedHand(actor, source.left))
-                    {
-                        fixWrist |= wrist>15f;
-                        fixMid |= mid>15f;
-                    }
                     string suffix = source.left ? "_L" : "_R";
                     if (fixWrist || fixMid)
                     {

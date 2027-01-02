@@ -264,7 +264,7 @@ namespace KKPEHeightLock
             InheritHiddenTeeth = config.Bind("AutoExport", "InheritHiddenTeeth", true,
                 "女性换人后继承原场景 RendererEditor 明确隐藏的牙齿，其他角色保持原状。");
             LimbRetarget = config.Bind("AutoExport", "LimbRetarget", true,
-                "优先完成双点对位，再让女性手脚尽量靠近原场景末端点位，不改变骨长。可独立启用。");
+                "优先完成双点对位，再按原场景手脚末端点位求解。超出最大距离时沿目标方向伸直，不改变骨长。可独立启用。");
             ExportArmCheck = config.Bind("AutoExport", "CheckArmFlip", true,
                 "换人时自动检测并校正女性双侧前臂和手腕的异常扭转，独立于体型滑块。");
             ExportShapeFromScene = config.Bind("AutoExport", "ShapeFromScene", false,
